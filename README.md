@@ -15,7 +15,7 @@ A free, open-source desktop app for reading books, PDFs, manga and scanned pages
 
 ### [⬇️ Download for Windows, macOS or Linux](https://github.com/yusufdinc974/LinguaReader/releases/latest)
 
-[Why LinguaReader](#why-linguareader) · [Features](#features) · [Screenshots](#screenshots) · [Install help](#download) · [Build from source](#build-from-source) · [Contributing](#contributing) · [Website](https://lingua-reader-web.vercel.app/)
+[Why LinguaReader](#why-linguareader) · [Features](#features) · [Screenshots](#screenshots) · [Install help](#download) · [Build from source](#build-from-source) · [Contributing](#contributing) · [Website](https://linguareader.com.tr)
 
 <br>
 
