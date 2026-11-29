@@ -4,21 +4,40 @@
 
 # LinguaReader
 
-**Read real books, ebooks, comics and scans in the language you're learning.<br>Select a word to translate it, save it, and review it before you forget it.**
+**Learn a language by reading what you love.**
+
+A free, open-source desktop app for reading books, PDFs, manga and scanned pages in the language you're learning.<br>Select a word to translate it, save it, and review it before you forget it.
 
 [![Latest release](https://img.shields.io/github/v/release/yusufdinc974/LinguaReader?style=flat-square&color=2f6f5e&label=release)](https://github.com/yusufdinc974/LinguaReader/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/yusufdinc974/LinguaReader/total?style=flat-square&color=2f6f5e)](https://github.com/yusufdinc974/LinguaReader/releases)
 [![Windows, macOS, Linux](https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-555?style=flat-square)](#download)
 [![MIT license](https://img.shields.io/github/license/yusufdinc974/LinguaReader?style=flat-square&color=555)](LICENSE)
 
-[**Download**](#download) · [Features](#features) · [Screenshots](#screenshots) · [Build from source](#build-from-source) · [Contributing](#contributing) · [Website](https://lingua-reader-web.vercel.app/)
+### [⬇️ Download for Windows, macOS or Linux](https://github.com/yusufdinc974/LinguaReader/releases/latest)
+
+[Why LinguaReader](#why-linguareader) · [Features](#features) · [Screenshots](#screenshots) · [Install help](#download) · [Build from source](#build-from-source) · [Contributing](#contributing) · [Website](https://lingua-reader-web.vercel.app/)
 
 <br>
 
-<img src="docs/screenshots/reader.png" alt="Reading a French novel: one selected word shows its translation and a 'How well do you know it?' card" width="900">
+<img src="docs/demo.gif" alt="Demo: a word in a French novel is double-clicked and translated, rated and saved; a vertical Japanese word in a manga is selected and translated; then the saved words come back as flashcards" width="900">
+
+<sub>No account, no subscription, no tracking. Your books and your words stay on your computer.</sub>
 
 </div>
 
 <br>
+
+## Why LinguaReader?
+
+Tools like LingQ, Readlang and Migaku made "learn by reading" popular. LinguaReader gives you the same loop (read, look up, save, review) as a desktop app that is:
+
+- **Free and open source.** MIT licensed, no subscription, no account.
+- **Made for your own files.** The PDFs, EPUB books, CBZ comics, images and scanned books you already have.
+- **Good at manga and scans.** Built-in OCR turns text in pictures into text you can select, including vertical Japanese in speech bubbles.
+- **Offline first.** Text recognition, dictionaries, natural voices and reviews all run on your computer. Only translation goes online.
+- **Private.** Everything is stored locally. No tracking.
+
+If LinguaReader helps you learn, a ⭐ on this repository helps other learners find it.
 
 ## Features
 
@@ -49,6 +68,11 @@
 - Uses your computer's own voices, or **download a natural-sounding voice**: [Piper](https://github.com/rhasspy/piper) voices for many languages, and [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) for English and Chinese, run by [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx). Windows, macOS and Linux; offline once downloaded.
 - For Japanese and Korean there's no free natural voice yet, so the app uses your computer's own (on Windows: Settings → Time & language → Speech → Add voices). On Linux, system voices need speech-dispatcher.
 
+### 📚 Offline dictionaries
+- **Definitions, not just translations.** Download a free dictionary for the language you're learning (30 languages) and the word card shows meanings, pronunciation, synonyms and example sentences from Wiktionary, offline.
+- **Finds the base word.** Look up "mangeons" and you get "manger".
+- **Other forms are highlighted too.** Save a word once and its plural or conjugated forms are highlighted in your books as well.
+
 ### 🌐 Translation
 - Translate into 20 languages, including English, Turkish, German, French, Spanish, Russian, Ukrainian and Portuguese.
 - **Free out of the box** with MyMemory, or add your own **DeepL API key** for better translations.
@@ -64,6 +88,12 @@
 ## Screenshots
 
 <table>
+  <tr>
+    <td colspan="2"><img src="docs/screenshots/reader.png" alt="Reading a French novel: one selected word shows its translation and a 'How well do you know it?' card"></td>
+  </tr>
+  <tr>
+    <td align="center" colspan="2"><b>Reader</b><br><sub>Select a word, see the translation, rate it and save it.</sub></td>
+  </tr>
   <tr>
     <td width="50%"><img src="docs/screenshots/library.png" alt="Library with a 'continue reading' card and recent books"></td>
     <td width="50%"><img src="docs/screenshots/words.png" alt="Words page with lists, levels, next review dates and a 14-day forecast"></td>
@@ -242,6 +272,8 @@ More detail is in [CONTRIBUTING.md](CONTRIBUTING.md).
 ## License
 
 LinguaReader is released under the [MIT License](LICENSE).
+
+Dictionary data comes from [Wiktionary](https://en.wiktionary.org/), extracted by [kaikki.org](https://kaikki.org/) (CC BY-SA 4.0).
 
 The bundled OCR models are [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) PP-OCRv6 and PP-OCRv5 models (Apache License 2.0), run with [ONNX Runtime](https://github.com/microsoft/onnxruntime) (MIT).
 
