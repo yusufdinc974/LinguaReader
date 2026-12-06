@@ -155,7 +155,7 @@ interface Window {
         getTranslationSettings: () => Promise<TranslationSettings>;
         setTranslationConfig: (config: Partial<TranslationSettings['config']>) => Promise<boolean>;
         /** Saves a provider's API key (empty string removes it). */
-        setProviderKey: (provider: 'deepl' | 'gemini' | 'deepseek' | 'custom', key: string) => Promise<boolean>;
+        setProviderKey: (provider: 'deepl' | 'gemini' | 'deepseek' | 'custom', key: string) => Promise<{ ok: boolean; error?: string }>;
 
         // Recent PDFs
         getRecentPdfs: () => Promise<RecentPdf[]>;

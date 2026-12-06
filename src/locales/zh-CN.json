@@ -330,7 +330,7 @@
     },
     "keySaved": "密钥已保存。",
     "keyRemoved": "密钥已移除。",
-    "keySaveFailed": "无法保存密钥。请确认密钥类型是否正确。",
+    "keySaveFailed": "无法保存密钥。",
     "keyRemoveFailed": "无法移除密钥。",
     "saved": "已保存。",
     "saveFailed": "无法保存。Base URL 必须以 https:// 开头（仅 localhost 可用 http://），模型名称只能包含字母、数字和 . _ - : / @ +",

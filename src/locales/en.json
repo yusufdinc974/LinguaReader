@@ -345,7 +345,7 @@
     },
     "keySaved": "Key saved.",
     "keyRemoved": "Key removed.",
-    "keySaveFailed": "Could not save the key. Check that it's the right kind of key.",
+    "keySaveFailed": "Could not save the key.",
     "keyRemoveFailed": "Could not remove the key.",
     "saved": "Saved.",
     "saveFailed": "Could not save. The base URL must start with https:// (http:// only for localhost), and the model name can only use letters, digits and . _ - : / @ +",

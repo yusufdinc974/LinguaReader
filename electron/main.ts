@@ -10,7 +10,7 @@ import { setupTts } from './tts';
 import { setupDictionary } from './dictionary';
 import { configureSandbox, guardIpc, lockDownWebContents, makeAppUrlCheck, restrictRequests, FileGrants, filesFromArgv } from './security';
 import { deeplKeyStatus, getSecret, isPlausibleApiKey, isPlausibleDeeplKey, portableSettings, PORTABLE_SETTINGS, RENDERER_SETTINGS, secretStatus, setDeeplKey, setSecret, type SecretName } from './secrets';
-import { sanitizeConfig, translateMyMemory, translateWith, type FetchLike, type TranslationConfig } from './translation';
+import { cleanApiKey, sanitizeConfig, translateMyMemory, translateWith, type FetchLike, type TranslationConfig } from './translation';
 import { isNewerVersion } from './version';
 import { parseBackup, type Backup } from './backup';
 import { buildApkg, readApkg, guessFields, wordsFrom, ankiText, wordsCsv, type AnkiPackage, type FieldMap } from './anki';
@@ -616,12 +616,23 @@ function setupIpcHandlers(): void {
         return true;
     });
 
-    ipcMain.handle('set-provider-key', async (_, provider: string, key: string) => {
+    ipcMain.handle('set-provider-key', async (_, provider: string, rawKey: string): Promise<{ ok: boolean; error?: string }> => {
         const name = KEY_NAMES[provider];
-        if (!db || !name || !isPlausibleApiKey(key)) return false;
-        if (provider === 'deepl' && !isPlausibleDeeplKey(key)) return false;
-        await setSecret(db, name, key);
-        return true;
+        if (!db || !name || typeof rawKey !== 'string') return { ok: false, error: 'Invalid request.' };
+        const key: string = cleanApiKey(rawKey);
+        const plausible: boolean = isPlausibleApiKey(key) && (provider !== 'deepl' || isPlausibleDeeplKey(key));
+        if (!plausible) {
+            const bad = [...key].find(c => !/[\x21-\x7e]/.test(c));
+            console.warn(`[secrets] Rejected ${provider} key: length ${key.length}${bad ? `, unexpected character U+${bad.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')}` : ''}`);
+            return { ok: false, error: bad ? `The key contains a character that API keys don't use (U+${bad.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')}). Copy it again from the provider's site.` : "That doesn't look like this provider's key." };
+        }
+        try {
+            await setSecret(db, name, key);
+            return { ok: true };
+        } catch (e) {
+            console.error(`[secrets] Could not save the ${provider} key:`, e);
+            return { ok: false, error: `Could not save the key: ${(e as Error)?.message ?? e}` };
+        }
     });
 
     ipcMain.handle('translate-text', async (_, text: string, targetLang: string = 'en', opts?: { noFallback?: boolean }) => {

@@ -43,6 +43,14 @@ export const LANGUAGE_NAMES: Record<string, string> = {
     el: 'Greek', bg: 'Bulgarian',
 };
 
+/**
+ * Cleans a pasted key: full-width characters (typed with a CJK input method) become
+ * plain ASCII, and spaces, line breaks and invisible characters are removed.
+ */
+export function cleanApiKey(key: string): string {
+    return key.normalize('NFKC').replace(/[\s\u200B-\u200D\u2060\uFEFF]/g, '');
+}
+
 const TIMEOUT_MS = 30_000;
 const RETRY_STATUSES = new Set([429, 500, 502, 503]);
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));

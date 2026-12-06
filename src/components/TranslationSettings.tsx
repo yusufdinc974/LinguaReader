@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Check, AlertCircle, Loader2 } from 'lucide-react';
 import { translateText, translationErrorMessage } from '../services/translationService';
-import { useT, type MessageKey } from '../i18n';
+import { sentenceGap, useT, type MessageKey } from '../i18n';
 
 type Provider = TranslationSettings['config']['provider'];
 type KeyProvider = Exclude<Provider, 'mymemory'>;
@@ -70,13 +70,14 @@ export default function TranslationSettings({ open }: { open: boolean }) {
         if (provider === 'mymemory') return;
         setBusy('key');
         try {
-            const ok = await window.electronAPI.setProviderKey(provider, value);
-            if (!ok) throw new Error();
+            const r = await window.electronAPI.setProviderKey(provider, value);
+            if (!r.ok) throw new Error(r.error);
             setKey('');
             await load();
             flash({ type: 'ok', text: value ? t('translationSettings.keySaved') : t('translationSettings.keyRemoved') });
-        } catch {
-            flash({ type: 'error', text: value ? t('translationSettings.keySaveFailed') : t('translationSettings.keyRemoveFailed') });
+        } catch (e) {
+            const reason = (e as Error)?.message;
+            flash({ type: 'error', text: (value ? t('translationSettings.keySaveFailed') : t('translationSettings.keyRemoveFailed')) + (reason ? sentenceGap(t.locale) + reason : '') });
         } finally {
             setBusy(null);
         }
