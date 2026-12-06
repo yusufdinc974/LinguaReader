@@ -6,6 +6,7 @@ import type { PDFDoc } from '../lib/pdf';
 import type { Highlighter } from '../lib/highlight';
 import { renderTextLayer } from '../lib/textLayer';
 import { renderOcrLayer } from '../lib/ocrLayer';
+import { t as translate, useT } from '../i18n';
 import { holdPage, isCancelled, ocrAvailable, ocrPage, SCANNED_PAGE_CHARS, type OcrMode } from '../lib/ocr';
 
 type PDFPage = Awaited<ReturnType<PDFDoc['getPage']>>;
@@ -29,6 +30,7 @@ type OcrState = { status: 'idle' | 'running' | 'error'; page?: undefined; error?
 
 /** One page: the picture (PDF canvas or image) plus a selectable, highlighted text layer. */
 export default function PageView({ doc, pageNum, scale, highlighter, ocrMode, ocrVersion, lazy, seamless }: Props) {
+    const t = useT();
     const wrapRef = useRef<HTMLDivElement>(null);
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const textRef = useRef<HTMLDivElement>(null);
@@ -115,7 +117,7 @@ export default function PageView({ doc, pageNum, scale, highlighter, ocrMode, oc
         const release = holdPage(doc, pageNum);
         (async () => {
             if (!(await ocrAvailable())) {
-                if (alive) setOcr({ status: 'error', error: 'Text recognition models are not installed.' });
+                if (alive) setOcr({ status: 'error', error: translate('page.ocrMissing') });
                 return;
             }
             setOcr(s => (s.status === 'done' ? s : { status: 'running' }));
@@ -173,13 +175,13 @@ export default function PageView({ doc, pageNum, scale, highlighter, ocrMode, oc
                 : <img src={imageUrl(doc.pages[pageNum - 1])} alt="" draggable={false} className="block w-full h-full select-none" />)}
             <div ref={textRef} className="pdf-text-layer" />
             {needOcr && ocr.status === 'running' && (
-                <div className="ocr-badge" title="Recognising the text in this page">
-                    <Loader2 size={12} className="animate-spin" /> Reading text…
+                <div className="ocr-badge" title={t('page.ocrRunningTitle')}>
+                    <Loader2 size={12} className="animate-spin" /> {t('page.ocrRunning')}
                 </div>
             )}
             {needOcr && ocr.status === 'error' && (
                 <div className="ocr-badge" title={ocr.error}>
-                    <ScanText size={12} /> Couldn't read the text
+                    <ScanText size={12} /> {t('page.ocrFailed')}
                 </div>
             )}
         </div>

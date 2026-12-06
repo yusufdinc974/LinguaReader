@@ -17,6 +17,8 @@ import PageView from '../components/PageView';
 import EpubView from '../components/EpubView';
 import WordCard, { type WordCardState } from '../components/WordCard';
 import type { WordList } from '../types';
+import { useT, type MessageKey } from '../i18n';
+import { languageName } from '../lib/speech';
 
 interface FamiliarityMap {
     [key: string]: { level: number; translation: string | null };
@@ -27,6 +29,7 @@ const ZOOM_MAX = 3;
 const ZOOM_STEP = 0.1;
 
 export default function Reader() {
+    const t = useT();
     const navigate = useNavigate();
     const { currentPdf, setCurrentPdf, currentPage, setCurrentPage, totalPages, setTotalPages, focus, setFocus, bumpData } = useStore();
 
@@ -151,11 +154,11 @@ export default function Reader() {
             restoredFor.current = file.path;
         } catch (e) {
             console.error('Failed to load document:', e);
-            setLoadError('This file could not be opened.');
+            setLoadError(t('reader.openFailed'));
         } finally {
             setLoading(false);
         }
-    }, [setCurrentPage, setTotalPages]);
+    }, [setCurrentPage, setTotalPages, t]);
 
     useEffect(() => {
         if (currentPdf) {
@@ -462,7 +465,10 @@ export default function Reader() {
     const pages = !doc ? [] : continuous
         ? Array.from({ length: totalPages }, (_, i) => i + 1)
         : spread ? [currentPage, currentPage + 1].filter(p => p <= totalPages) : [currentPage];
-    const langName = SUPPORTED_LANGUAGES.find(l => l.code === targetLang)?.name ?? targetLang;
+    const langLabel = (l: { code: string; name: string }) => (t.locale === 'en' ? l.name : languageName(l.code));
+    const langName = langLabel(SUPPORTED_LANGUAGES.find(l => l.code === targetLang) ?? { code: targetLang, name: targetLang });
+    const scriptLabel = (id: string) => t(`reader.scripts.${id}` as MessageKey);
+    const scriptLanguages = (id: string) => t(`reader.scriptLanguages.${id}` as MessageKey);
 
     // ---------- render ----------
     return (
@@ -475,19 +481,19 @@ export default function Reader() {
                 style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}
             >
                 {focus && (
-                    <button className="icon-btn no-drag" onClick={() => navigate('/')} title="Library" aria-label="Library">
+                    <button className="icon-btn no-drag" onClick={() => navigate('/')} title={t('nav.library')} aria-label={t('nav.library')}>
                         <Library size={17} />
                     </button>
                 )}
                 <div className="flex items-center min-w-0 flex-1 gap-2 pl-1">
                     <p className="text-[13px] font-medium truncate no-drag" title={currentPdf?.name}>
-                        {currentPdf ? displayName(currentPdf.name) : 'Reader'}
+                        {currentPdf ? displayName(currentPdf.name) : t('nav.reader')}
                     </p>
                 </div>
 
                 {doc && (
                     <div className="flex items-center gap-0.5 no-drag">
-                        <button className="icon-btn" onClick={() => goTo(currentPage - step)} disabled={currentPage <= 1} aria-label={isEpub ? 'Previous chapter' : 'Previous page'} title={isEpub ? 'Previous chapter' : undefined}>
+                        <button className="icon-btn" onClick={() => goTo(currentPage - step)} disabled={currentPage <= 1} aria-label={isEpub ? t('reader.prevChapter') : t('reader.prevPage')} title={isEpub ? t('reader.prevChapter') : undefined}>
                             <ChevronLeft size={17} />
                         </button>
                         <div className="flex items-center gap-1 text-[12.5px] muted tabular-nums">
@@ -497,47 +503,47 @@ export default function Reader() {
                                 onChange={e => setPageInput(e.target.value.replace(/\D/g, ''))}
                                 onKeyDown={e => e.key === 'Enter' && goTo(Number(pageInput) || 1)}
                                 onBlur={() => setPageInput(String(currentPage))}
-                                aria-label={isEpub ? 'Chapter' : 'Page number'}
-                                title={isEpub ? 'Chapter' : undefined}
+                                aria-label={isEpub ? t('reader.chapter') : t('reader.pageNumber')}
+                                title={isEpub ? t('reader.chapter') : undefined}
                             />
                             <span>/ {totalPages}</span>
                         </div>
-                        <button className="icon-btn" onClick={() => goTo(currentPage + step)} disabled={currentPage + step > totalPages} aria-label={isEpub ? 'Next chapter' : 'Next page'} title={isEpub ? 'Next chapter' : undefined}>
+                        <button className="icon-btn" onClick={() => goTo(currentPage + step)} disabled={currentPage + step > totalPages} aria-label={isEpub ? t('reader.nextChapter') : t('reader.nextPage')} title={isEpub ? t('reader.nextChapter') : undefined}>
                             <ChevronRight size={17} />
                         </button>
 
                         <span className="w-px h-5 mx-2" style={{ background: 'var(--border)' }} />
 
-                        <button className="icon-btn" onClick={() => zoom(-ZOOM_STEP)} disabled={scale <= ZOOM_MIN} aria-label="Zoom out">
+                        <button className="icon-btn" onClick={() => zoom(-ZOOM_STEP)} disabled={scale <= ZOOM_MIN} aria-label={t('reader.zoomOut')}>
                             <Minus size={16} />
                         </button>
-                        <button className="h-7 px-1.5 rounded text-[12.5px] muted tabular-nums w-12 hover:bg-[var(--surface-2)]" onClick={fitWidth} title="Fit to width">
+                        <button className="h-7 px-1.5 rounded text-[12.5px] muted tabular-nums w-12 hover:bg-[var(--surface-2)]" onClick={fitWidth} title={t('reader.fitWidth')}>
                             {Math.round(scale * 100)}%
                         </button>
-                        <button className="icon-btn" onClick={() => zoom(ZOOM_STEP)} disabled={scale >= ZOOM_MAX} aria-label="Zoom in">
+                        <button className="icon-btn" onClick={() => zoom(ZOOM_STEP)} disabled={scale >= ZOOM_MAX} aria-label={t('reader.zoomIn')}>
                             <Plus size={16} />
                         </button>
 
                         <span className="w-px h-5 mx-2" style={{ background: 'var(--border)' }} />
 
                         {doc.kind === 'images' && (
-                            <button className="icon-btn" data-active={continuous} onClick={toggleContinuous} title="Continuous scroll (webtoon)" aria-label="Continuous scroll">
+                            <button className="icon-btn" data-active={continuous} onClick={toggleContinuous} title={t('reader.continuousTitle')} aria-label={t('reader.continuous')}>
                                 <GalleryVertical size={16} />
                             </button>
                         )}
                         {isEpub && doc.kind === 'epub' && doc.book.toc.length > 0 && (
                             <div className="relative" data-popover>
-                                <button className="icon-btn" data-active={tocOpen} onClick={() => setTocOpen(o => !o)} title="Contents" aria-label="Contents">
+                                <button className="icon-btn" data-active={tocOpen} onClick={() => setTocOpen(o => !o)} title={t('reader.contents')} aria-label={t('reader.contents')}>
                                     <ListTree size={16} />
                                 </button>
                                 {tocOpen && (
                                     <div className="popover absolute right-0 top-full mt-1.5 w-80 p-1 z-50 anim-in">
-                                        <p className="label px-2 pt-1.5 pb-1">Contents</p>
+                                        <p className="label px-2 pt-1.5 pb-1">{t('reader.contents')}</p>
                                         <div className="max-h-80 overflow-auto">
-                                            {doc.book.toc.map((t, i) => (
-                                                <button key={i} className="menu-item justify-between" style={{ paddingLeft: 8 + t.depth * 14 }} onClick={() => openInBook(t.chapter + 1, t.fragment)}>
-                                                    <span className="truncate">{t.title}</span>
-                                                    {t.chapter + 1 === currentPage && !t.fragment && <span className="dot" style={{ background: 'var(--accent)', width: 6, height: 6 }} />}
+                                            {doc.book.toc.map((entry, i) => (
+                                                <button key={i} className="menu-item justify-between" style={{ paddingLeft: 8 + entry.depth * 14 }} onClick={() => openInBook(entry.chapter + 1, entry.fragment)}>
+                                                    <span className="truncate">{entry.title}</span>
+                                                    {entry.chapter + 1 === currentPage && !entry.fragment && <span className="dot" style={{ background: 'var(--accent)', width: 6, height: 6 }} />}
                                                 </button>
                                             ))}
                                         </div>
@@ -546,7 +552,7 @@ export default function Reader() {
                             </div>
                         )}
                         {!continuous && !isEpub && (
-                            <button className="icon-btn" data-active={spread} onClick={() => { setSpread(s => !s); setCard(null); }} title="Two pages" aria-label="Two-page view">
+                            <button className="icon-btn" data-active={spread} onClick={() => { setSpread(s => !s); setCard(null); }} title={t('reader.twoPages')} aria-label={t('reader.twoPageView')}>
                                 <Columns2 size={16} />
                             </button>
                         )}
@@ -555,32 +561,32 @@ export default function Reader() {
                             <button className="icon-btn relative" data-active={ocrOpen} onClick={() => {
                                 if (!ocrOpen && doc) window.electronAPI.ocrGetDoc(doc.hash).then(setDocScript).catch(() => { });
                                 setOcrOpen(o => !o);
-                            }} title="Text in images (OCR)" aria-label="Text recognition">
+                            }} title={t('reader.ocrTitle')} aria-label={t('reader.ocrLabel')}>
                                 <ScanText size={16} />
                                 {ocrMode === 'off' && <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full" style={{ background: 'var(--text-faint, #999)' }} />}
                             </button>
                             {ocrOpen && (
                                 <div className="popover absolute right-0 top-full mt-1.5 w-72 p-1 z-50 anim-in">
-                                    <p className="label px-2 pt-1.5 pb-1">Read text in images</p>
+                                    <p className="label px-2 pt-1.5 pb-1">{t('reader.ocrMenuTitle')}</p>
                                     {([
-                                        ['auto', 'Scanned pages and images'],
-                                        ['always', 'Every page'],
-                                        ['off', 'Off'],
+                                        ['auto', t('reader.ocrAuto')],
+                                        ['always', t('reader.ocrAlways')],
+                                        ['off', t('reader.ocrOff')],
                                     ] as [OcrMode, string][]).map(([m, label]) => (
                                         <button key={m} className="menu-item justify-between" onClick={() => changeOcrMode(m)}>
                                             {label}
                                             {ocrMode === m && <span className="dot" style={{ background: 'var(--accent)', width: 6, height: 6 }} />}
                                         </button>
                                     ))}
-                                    <p className="label px-2 pt-3 pb-1 border-t mt-1" style={{ borderColor: 'var(--border)' }}>Alphabet of this book</p>
+                                    <p className="label px-2 pt-3 pb-1 border-t mt-1" style={{ borderColor: 'var(--border)' }}>{t('reader.ocrScript')}</p>
                                     <div className="max-h-64 overflow-auto">
                                         <button className="menu-item justify-between" onClick={() => changeScript(null)}>
-                                            <span>Detect automatically{docScript && !docScript.chosen && <span className="faint"> · {SCRIPTS.find(x => x.id === docScript.script)?.label}</span>}</span>
+                                            <span>{t('reader.ocrDetect')}{docScript && !docScript.chosen && <span className="faint"> · {scriptLabel(docScript.script)}</span>}</span>
                                             {(!docScript || !docScript.chosen) && <span className="dot" style={{ background: 'var(--accent)', width: 6, height: 6 }} />}
                                         </button>
                                         {SCRIPTS.map(sc => (
-                                            <button key={sc.id} className="menu-item justify-between" title={sc.languages} onClick={() => changeScript(sc.id)}>
-                                                {sc.label}
+                                            <button key={sc.id} className="menu-item justify-between" title={scriptLanguages(sc.id)} onClick={() => changeScript(sc.id)}>
+                                                {scriptLabel(sc.id)}
                                                 {docScript?.chosen && docScript.script === sc.id && <span className="dot" style={{ background: 'var(--accent)', width: 6, height: 6 }} />}
                                             </button>
                                         ))}
@@ -590,14 +596,14 @@ export default function Reader() {
                         </div>}
 
                         <div className="relative" data-popover>
-                            <button className="icon-btn relative" data-active={filterOpen || filterActive} onClick={() => setFilterOpen(o => !o)} title="Highlighted lists" aria-label="Highlighted lists">
+                            <button className="icon-btn relative" data-active={filterOpen || filterActive} onClick={() => setFilterOpen(o => !o)} title={t('reader.highlightedLists')} aria-label={t('reader.highlightedLists')}>
                                 <Highlighter size={16} />
                                 {filterActive && <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full" style={{ background: 'var(--accent)' }} />}
                             </button>
                             {filterOpen && (
                                 <div className="popover absolute right-0 top-full mt-1.5 w-60 p-1 z-50 anim-in">
-                                    <p className="label px-2 pt-1.5 pb-1">Highlight words from</p>
-                                    {lists.length === 0 && <p className="text-[12.5px] faint px-2 py-2">No lists yet.</p>}
+                                    <p className="label px-2 pt-1.5 pb-1">{t('reader.highlightFrom')}</p>
+                                    {lists.length === 0 && <p className="text-[12.5px] faint px-2 py-2">{t('reader.noLists')}</p>}
                                     <div className="max-h-64 overflow-auto">
                                         {lists.map(list => (
                                             <label key={list.id} className="menu-item cursor-pointer">
@@ -609,7 +615,7 @@ export default function Reader() {
                                     </div>
                                     {filterActive && (
                                         <button className="menu-item mt-1 border-t rounded-none" style={{ borderColor: 'var(--border)', color: 'var(--accent)' }} onClick={() => setShownListIds([])}>
-                                            Show all lists
+                                            {t('reader.showAllLists')}
                                         </button>
                                     )}
                                 </div>
@@ -619,17 +625,17 @@ export default function Reader() {
                 )}
 
                 <div className="relative no-drag" data-popover>
-                    <button className="btn btn-ghost h-8 px-2.5" onClick={() => setLangOpen(o => !o)} title="Translate into">
+                    <button className="btn btn-ghost h-8 px-2.5" onClick={() => setLangOpen(o => !o)} title={t('reader.translateInto')}>
                         <Languages size={15} />
                         <span className="text-[12.5px]">{langName}</span>
                     </button>
                     {langOpen && (
                         <div className="popover absolute right-0 top-full mt-1.5 w-48 p-1 z-50 anim-in">
-                            <p className="label px-2 pt-1.5 pb-1">Translate into</p>
+                            <p className="label px-2 pt-1.5 pb-1">{t('reader.translateInto')}</p>
                             <div className="max-h-72 overflow-auto">
                                 {SUPPORTED_LANGUAGES.map(l => (
                                     <button key={l.code} className="menu-item justify-between" onClick={() => { setTargetLang(l.code); setLangOpen(false); }}>
-                                        {l.name}
+                                        {langLabel(l)}
                                         {l.code === targetLang && <span className="dot" style={{ background: 'var(--accent)', width: 6, height: 6 }} />}
                                     </button>
                                 ))}
@@ -639,11 +645,11 @@ export default function Reader() {
                 </div>
 
                 {doc && (
-                    <button className="icon-btn no-drag" onClick={() => setFocus(!focus)} title={focus ? 'Exit focus (Esc)' : 'Focus'} aria-label="Focus mode">
+                    <button className="icon-btn no-drag" onClick={() => setFocus(!focus)} title={focus ? t('reader.exitFocus') : t('reader.focus')} aria-label={t('reader.focusMode')}>
                         {focus ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
                     </button>
                 )}
-                <button className="icon-btn no-drag" onClick={openFile} title="Open a PDF, EPUB, comic or image" aria-label="Open file">
+                <button className="icon-btn no-drag" onClick={openFile} title={t('reader.openTitle')} aria-label={t('library.openFile')}>
                     <FolderOpen size={16} />
                 </button>
             </header>
@@ -679,13 +685,13 @@ export default function Reader() {
                     )
                 ) : (
                     <div className="h-full flex flex-col items-center justify-center text-center px-6">
-                        <h2 className="serif text-[22px] font-semibold">{loadError ?? 'No document open'}</h2>
-                        <p className="muted mt-1.5 max-w-[320px]">Open a PDF, EPUB book, comic (CBZ) or image, then select any word or phrase to translate it.</p>
+                        <h2 className="serif text-[22px] font-semibold">{loadError ?? t('reader.noDoc')}</h2>
+                        <p className="muted mt-1.5 max-w-[320px]">{t('reader.noDocBody')}</p>
                         <div className="flex gap-2 mt-6">
                             <button className="btn btn-primary btn-lg" onClick={openFile}>
-                                <FolderOpen size={16} /> Open file
+                                <FolderOpen size={16} /> {t('library.openFile')}
                             </button>
-                            <button className="btn btn-outline btn-lg" onClick={() => navigate('/')}>Library</button>
+                            <button className="btn btn-outline btn-lg" onClick={() => navigate('/')}>{t('nav.library')}</button>
                         </div>
                     </div>
                 )}

@@ -3,6 +3,7 @@ import { Download, Upload, Loader2 } from 'lucide-react';
 import type { WordList } from '../types';
 import type { AnkiOpenResult } from '../../electron/ankiTypes';
 import Dialog from './Dialog';
+import { useT } from '../i18n';
 
 interface Props {
     lists: WordList[];
@@ -18,6 +19,7 @@ interface Props {
 
 /** Every way in and out of the app, in one place. */
 export default function ImportExportDialog({ lists, selectedId, onClose, onAnki, onImported, flash }: Props) {
+    const t = useT();
     const [listId, setListId] = useState<number | null>(selectedId ?? lists[0]?.id ?? null);
     const [busy, setBusy] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
@@ -46,7 +48,7 @@ export default function ImportExportDialog({ lists, selectedId, onClose, onAnki,
         if (r.success) {
             onImported();
             onClose();
-            flash(`Imported ${r.imported?.words ?? 0} words in ${r.imported?.lists ?? 0} lists.`);
+            flash(t('io.imported', { count: r.imported?.words ?? 0, lists: t('io.listCount', { count: r.imported?.lists ?? 0 }) }));
         } else if (r.error && r.error !== 'Import cancelled') setError(r.error);
     });
 
@@ -57,7 +59,7 @@ export default function ImportExportDialog({ lists, selectedId, onClose, onAnki,
             : await window.electronAPI.exportList(listId, format === 'json-progress');
         if (r.success) {
             onClose();
-            flash(format === 'apkg' ? `Exported ${r.wordCount} words. Open the file with Anki to add the deck.` : `Exported ${r.wordCount} words.`);
+            flash(format === 'apkg' ? t('io.exportedAnki', { count: r.wordCount ?? 0 }) : t('io.exported', { count: r.wordCount ?? 0 }));
         } else if (r.error && r.error !== 'Export cancelled') setError(r.error);
     });
 
@@ -65,7 +67,7 @@ export default function ImportExportDialog({ lists, selectedId, onClose, onAnki,
         const r = await window.electronAPI.exportData();
         if (r.success) {
             onClose();
-            flash(`Backup saved to ${r.path}`);
+            flash(t('io.backupSaved', { path: r.path ?? '' }));
         } else if (r.error) setError(r.error);
     });
 
@@ -77,41 +79,41 @@ export default function ImportExportDialog({ lists, selectedId, onClose, onAnki,
     );
 
     return (
-        <Dialog title="Import and export" width={460} onClose={onClose} footer={<button className="btn btn-ghost" onClick={onClose}>Close</button>}>
+        <Dialog title={t('settings.io')} width={460} onClose={onClose} footer={<button className="btn btn-ghost" onClick={onClose}>{t('common.close')}</button>}>
             <div className="grid gap-5">
                 <section>
-                    <p className="label mb-2 flex items-center gap-1.5"><Download size={13} /> Import</p>
+                    <p className="label mb-2 flex items-center gap-1.5"><Download size={13} /> {t('io.import')}</p>
                     <div className="grid grid-cols-2 gap-2">
-                        <Btn k="anki" onClick={importAnki}>Anki deck (.apkg)</Btn>
-                        <Btn k="backup" onClick={importBackup}>LinguaReader file (.json)</Btn>
+                        <Btn k="anki" onClick={importAnki}>{t('io.ankiDeck')}</Btn>
+                        <Btn k="backup" onClick={importBackup}>{t('io.lrFile')}</Btn>
                     </div>
-                    <p className="text-[12px] faint mt-1.5">A .json file can be a full backup or a list someone shared with you.</p>
+                    <p className="text-[12px] faint mt-1.5">{t('io.importHint')}</p>
                 </section>
 
                 <section>
-                    <p className="label mb-2 flex items-center gap-1.5"><Upload size={13} /> Export a list</p>
+                    <p className="label mb-2 flex items-center gap-1.5"><Upload size={13} /> {t('io.exportList')}</p>
                     {lists.length === 0 ? (
-                        <p className="text-[12.5px] faint">You have no lists yet.</p>
+                        <p className="text-[12.5px] faint">{t('io.noLists')}</p>
                     ) : (
                         <>
-                            <select className="field mb-2" value={listId ?? ''} onChange={e => setListId(Number(e.target.value))} aria-label="List to export">
+                            <select className="field mb-2" value={listId ?? ''} onChange={e => setListId(Number(e.target.value))} aria-label={t('io.listToExport')}>
                                 {lists.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
                             </select>
                             <div className="grid grid-cols-2 gap-2">
-                                <Btn k="apkg" onClick={() => exportAs('apkg')}>Anki deck (.apkg)</Btn>
-                                <Btn k="csv" onClick={() => exportAs('csv')}>Spreadsheet (.csv)</Btn>
-                                <Btn k="json-progress" onClick={() => exportAs('json-progress')}>JSON with progress</Btn>
-                                <Btn k="json" onClick={() => exportAs('json')}>JSON, words only</Btn>
+                                <Btn k="apkg" onClick={() => exportAs('apkg')}>{t('io.ankiDeck')}</Btn>
+                                <Btn k="csv" onClick={() => exportAs('csv')}>{t('io.csv')}</Btn>
+                                <Btn k="json-progress" onClick={() => exportAs('json-progress')}>{t('io.jsonProgress')}</Btn>
+                                <Btn k="json" onClick={() => exportAs('json')}>{t('io.jsonWords')}</Btn>
                             </div>
-                            <p className="text-[12px] faint mt-1.5">The Anki deck keeps your review schedule. "Words only" is for sharing a list with someone.</p>
+                            <p className="text-[12px] faint mt-1.5">{t('io.exportHint')}</p>
                         </>
                     )}
                 </section>
 
                 <section>
-                    <p className="label mb-2">Back up everything</p>
-                    <Btn k="full" onClick={backup}>Export full backup (.json)</Btn>
-                    <p className="text-[12px] faint mt-1.5">All lists, words and review progress. Import it on another computer to restore.</p>
+                    <p className="label mb-2">{t('io.backupTitle')}</p>
+                    <Btn k="full" onClick={backup}>{t('io.backup')}</Btn>
+                    <p className="text-[12px] faint mt-1.5">{t('io.backupHint')}</p>
                 </section>
 
                 {error && <p className="text-[13px]" style={{ color: 'var(--danger)' }}>{error}</p>}

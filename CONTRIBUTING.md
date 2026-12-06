@@ -52,7 +52,7 @@ LinguaReader is an Electron app with a React renderer.
 
 - TypeScript everywhere, with no type errors.
 - Match the style of the code around your change: 4-space indent, single quotes, small functions with clear names.
-- Interface text is short, plain English, written for language learners.
+- Interface text is short, plain English, written for language learners. It lives in `src/locales/en.json`, never directly in a component: see [docs/TRANSLATING.md](docs/TRANSLATING.md#for-developers).
 
 ## Reporting bugs
 

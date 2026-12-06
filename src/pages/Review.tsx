@@ -9,6 +9,7 @@ import { displayName } from '../lib/document';
 import SpeakButton, { SPEAK_EVENT } from '../components/SpeakButton';
 import { schedule, leavesSession, type Grade } from '../lib/srs';
 import { useStore } from '../store/useStore';
+import { useT } from '../i18n';
 
 interface Item {
     question: QuizQuestion;
@@ -38,6 +39,7 @@ async function updateSRS(word: string, grade: Grade) {
  * when the word itself is the answer (Reverse, before answering).
  */
 function Context({ word, blank }: { word: Word; blank: boolean }) {
+    const t = useT();
     const sentence = word.sentence_context?.trim();
     if (!sentence) return null;
     const parts = splitAround(sentence, word.word);
@@ -50,7 +52,7 @@ function Context({ word, blank }: { word: Word; blank: boolean }) {
                     <>
                         {parts[0]}
                         {blank
-                            ? <span className="inline-block align-baseline border-b-2 mx-0.5" style={{ borderColor: 'var(--border-strong)', width: `${Math.min(8, Math.max(2, parts[1].length * 0.6))}em` }} aria-label="hidden word" />
+                            ? <span className="inline-block align-baseline border-b-2 mx-0.5" style={{ borderColor: 'var(--border-strong)', width: `${Math.min(8, Math.max(2, parts[1].length * 0.6))}em` }} aria-label={t('review.hiddenWord')} />
                             : <mark className="rounded px-0.5" style={{ background: 'var(--accent-soft)', color: 'var(--text)' }}>{parts[1]}</mark>}
                         {parts[2]}
                     </>
@@ -65,6 +67,7 @@ function Context({ word, blank }: { word: Word; blank: boolean }) {
 }
 
 export default function Review() {
+    const t = useT();
     const navigate = useNavigate();
     const config = useLocation().state as ReviewConfig | null;
     const bumpData = useStore(s => s.bumpData);
@@ -195,12 +198,12 @@ export default function Review() {
     }, [status, current, mode, revealed, gradeFlashcard, choose, next]);
 
     const progress = total > 0 ? done.length / total : 0;
-    const title = config?.listName || 'All words';
+    const title = config?.listName || t('review.allWords');
 
     return (
         <div className="h-full flex flex-col" style={{ background: 'var(--bg)' }}>
             <header className="h-14 shrink-0 flex items-center gap-4 px-5 drag-region">
-                <button className="icon-btn no-drag" onClick={exit} aria-label="End review" title="End review (Esc)">
+                <button className="icon-btn no-drag" onClick={exit} aria-label={t('review.end')} title={t('review.endTitle')}>
                     <X size={18} />
                 </button>
                 <div className="flex-1 max-w-[520px] mx-auto no-drag">
@@ -218,23 +221,23 @@ export default function Review() {
 
                 {status === 'empty' && (
                     <div className="text-center">
-                        <p className="serif text-[22px] font-semibold">Nothing to review</p>
-                        <p className="muted mt-1.5">No words in “{title}” are due right now.</p>
-                        <button className="btn btn-outline btn-lg mt-6" onClick={exit}>Back to words</button>
+                        <p className="serif text-[22px] font-semibold">{t('review.nothing')}</p>
+                        <p className="muted mt-1.5">{t('review.nothingBody', { title })}</p>
+                        <button className="btn btn-outline btn-lg mt-6" onClick={exit}>{t('review.back')}</button>
                     </div>
                 )}
 
                 {status === 'complete' && (
                     <div className="text-center max-w-[380px] anim-in">
                         <p className="label">{title}</p>
-                        <p className="serif text-[30px] font-semibold mt-2">Session complete</p>
+                        <p className="serif text-[30px] font-semibold mt-2">{t('review.complete')}</p>
                         <p className="muted mt-2">
-                            You got <strong style={{ color: 'var(--text)' }}>{firstTry} of {total}</strong> right on the first try.
-                            {' '}Words you missed came back until you got them right.
+                            {t.nodes('review.score', { score: <strong style={{ color: 'var(--text)' }}>{t('review.scoreOf', { n: firstTry, total })}</strong> })}
+                            {' '}{t('review.missed')}
                         </p>
                         <div className="flex justify-center gap-2 mt-8">
-                            <button className="btn btn-outline btn-lg" onClick={exit}>Done</button>
-                            <button className="btn btn-primary btn-lg" onClick={build}>Go again</button>
+                            <button className="btn btn-outline btn-lg" onClick={exit}>{t('common.done')}</button>
+                            <button className="btn btn-primary btn-lg" onClick={build}>{t('review.again')}</button>
                         </div>
                     </div>
                 )}
@@ -243,8 +246,8 @@ export default function Review() {
                     <div key={`${current.question.word.id}-${current.attempts}`} className="w-full max-w-[560px] anim-in">
                         <div className="text-center mb-10">
                             <p className="label mb-4">
-                                {mode === 'reverse' ? 'Which word means' : 'Translate'}
-                                {current.attempts > 0 && <span className="ml-2 normal-case tracking-normal" style={{ color: 'var(--warn)' }}>· again</span>}
+                                {mode === 'reverse' ? t('review.whichWord') : t('review.translate')}
+                                {current.attempts > 0 && <span className="ml-2 normal-case tracking-normal" style={{ color: 'var(--warn)' }}>· {t('review.againTag')}</span>}
                             </p>
                             <div className="flex items-center justify-center gap-2">
                                 <p className="serif text-[40px] leading-tight font-semibold break-words">
@@ -269,14 +272,14 @@ export default function Review() {
                                 <div className="mt-10">
                                     {!revealed ? (
                                         <button className="btn btn-primary btn-lg min-w-[200px]" onClick={() => setRevealed(true)}>
-                                            Show answer <span className="kbd ml-1" style={{ borderColor: 'rgba(255,255,255,0.35)', color: 'inherit', opacity: 0.8 }}>Space</span>
+                                            {t('review.show')} <span className="kbd ml-1" style={{ borderColor: 'rgba(255,255,255,0.35)', color: 'inherit', opacity: 0.8 }}>{t('review.space')}</span>
                                         </button>
                                     ) : (
                                         <div className="grid grid-cols-3 gap-2 max-w-[460px] mx-auto">
                                             {[
-                                                { g: 1, label: "Didn't know", color: 'var(--danger)' },
-                                                { g: 2, label: 'Unsure', color: 'var(--warn)' },
-                                                { g: 3, label: 'Knew it', color: 'var(--ok)' },
+                                                { g: 1, label: t('review.didntKnow'), color: 'var(--danger)' },
+                                                { g: 2, label: t('review.unsure'), color: 'var(--warn)' },
+                                                { g: 3, label: t('review.knewIt'), color: 'var(--ok)' },
                                             ].map(b => (
                                                 <button
                                                     key={b.g}
@@ -323,7 +326,7 @@ export default function Review() {
                                 <div className="h-14 mt-5 flex justify-center">
                                     {revealed && (
                                         <button className="btn btn-primary btn-lg min-w-[200px] anim-in" onClick={next} autoFocus>
-                                            {picked === current.question.correctAnswer ? 'Continue' : "Continue · you'll see it again"}
+                                            {picked === current.question.correctAnswer ? t('review.continue') : t('review.continueAgain')}
                                             <ArrowRight size={15} />
                                         </button>
                                     )}

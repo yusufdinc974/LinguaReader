@@ -3,6 +3,7 @@ import type { WordList } from '../types';
 import type { AnkiOpenResult, FieldMap } from '../../electron/ankiTypes';
 import Dialog from './Dialog';
 import { LEARN_LANGUAGES, getLearnLang, guessFromScript, languageName } from '../lib/speech';
+import { useT } from '../i18n';
 
 type Deck = NonNullable<AnkiOpenResult['decks']>[number];
 type NoteType = NonNullable<AnkiOpenResult['noteTypes']>[number];
@@ -18,6 +19,8 @@ interface Props {
 const shortName = (name: string) => name.split('::').pop() || name;
 
 export default function AnkiImportDialog({ deck, lists, onClose, onDone }: Props) {
+    // `t` is used for note types below
+    const tr = useT();
     const decks = deck.decks ?? [];
     const types = deck.noteTypes ?? [];
     const [deckId, setDeckId] = useState<number | 'all'>(decks.length === 1 ? decks[0].id : 'all');
@@ -62,19 +65,19 @@ export default function AnkiImportDialog({ deck, lists, onClose, onDone }: Props
         });
         setBusy(false);
         if (!r.success || !r.listId) {
-            setError(r.error || 'Could not import the deck.');
+            setError(r.error || tr('anki.failed'));
             return;
         }
-        const parts = [`Imported ${r.added} new ${r.added === 1 ? 'word' : 'words'}`];
-        if (r.existing) parts.push(`${r.existing} already saved`);
-        onDone(r.listId, `${parts.join(', ')}.`);
+        onDone(r.listId, r.existing
+            ? tr('anki.doneExisting', { count: r.added ?? 0, existing: r.existing })
+            : tr('anki.done', { count: r.added ?? 0 }));
     };
 
     const fieldSelect = (t: NoteType, key: keyof FieldMap, label: string, optional = false) => (
         <label className="block">
             <span className="text-[12px] muted block mb-1">{label}</span>
             <select className="field" value={maps[t.id]?.[key] ?? -1} onChange={e => setField(t.id, key, Number(e.target.value))}>
-                {optional && <option value={-1}>None</option>}
+                {optional && <option value={-1}>{tr('anki.none')}</option>}
                 {t.fields.map((f, i) => <option key={i} value={i}>{f}</option>)}
             </select>
         </label>
@@ -82,14 +85,14 @@ export default function AnkiImportDialog({ deck, lists, onClose, onDone }: Props
 
     return (
         <Dialog
-            title="Import an Anki deck"
+            title={tr('anki.title')}
             width={520}
             onClose={onClose}
             footer={
                 <>
-                    <button className="btn btn-ghost" onClick={onClose}>Cancel</button>
+                    <button className="btn btn-ghost" onClick={onClose}>{tr('common.cancel')}</button>
                     <button className="btn btn-primary" disabled={busy || (target === 'new' && !listName.trim())} onClick={run}>
-                        {busy ? 'Importing…' : `Import ${total} ${total === 1 ? 'card' : 'cards'}`}
+                        {busy ? tr('anki.importing') : tr('anki.import', { count: total })}
                     </button>
                 </>
             }
@@ -97,9 +100,9 @@ export default function AnkiImportDialog({ deck, lists, onClose, onDone }: Props
             <div className="grid gap-4 max-h-[62vh] overflow-auto -mx-1 px-1">
                 {decks.length > 1 && (
                     <label className="block">
-                        <span className="label block mb-1.5">Deck</span>
+                        <span className="label block mb-1.5">{tr('anki.deck')}</span>
                         <select className="field" value={String(deckId)} onChange={e => pickDeck(e.target.value)}>
-                            <option value="all">All decks ({types.reduce((n, t) => n + t.notes, 0)})</option>
+                            <option value="all">{tr('anki.allDecks', { count: types.reduce((n, t) => n + t.notes, 0) })}</option>
                             {decks.map(d => <option key={d.id} value={d.id}>{d.name} ({d.notes})</option>)}
                         </select>
                     </label>
@@ -110,16 +113,16 @@ export default function AnkiImportDialog({ deck, lists, onClose, onDone }: Props
                     const sample = t.samples[0];
                     return (
                         <div key={t.id}>
-                            <p className="label mb-1.5">{shown.length > 1 ? `Fields of “${t.name}” (${t.notes})` : 'Fields'}</p>
+                            <p className="label mb-1.5">{shown.length > 1 ? tr('anki.fieldsOf', { name: t.name, count: t.notes }) : tr('anki.fields')}</p>
                             <div className="grid grid-cols-3 gap-2">
-                                {fieldSelect(t, 'word', 'Word')}
-                                {fieldSelect(t, 'translation', 'Translation')}
-                                {fieldSelect(t, 'sentence', 'Example sentence', true)}
+                                {fieldSelect(t, 'word', tr('words.colWord'))}
+                                {fieldSelect(t, 'translation', tr('words.colTranslation'))}
+                                {fieldSelect(t, 'sentence', tr('anki.sentence'), true)}
                             </div>
                             {sample && m && (
                                 <div className="mt-2 rounded-md px-3 py-2 text-[13px]" style={{ background: 'var(--surface-2)' }}>
-                                    <span className="serif text-[15px]">{sample[m.word] || <span className="faint">(empty)</span>}</span>
-                                    <span className="muted"> — {sample[m.translation] || '(empty)'}</span>
+                                    <span className="serif text-[15px]">{sample[m.word] || <span className="faint">{tr('anki.empty')}</span>}</span>
+                                    <span className="muted"> — {sample[m.translation] || tr('anki.empty')}</span>
                                     {m.sentence >= 0 && sample[m.sentence] && <p className="serif italic text-[12.5px] faint mt-0.5 line-clamp-2">{sample[m.sentence]}</p>}
                                 </div>
                             )}
@@ -128,21 +131,21 @@ export default function AnkiImportDialog({ deck, lists, onClose, onDone }: Props
                 })}
 
                 <label className="block">
-                    <span className="label block mb-1.5">Language of the words</span>
+                    <span className="label block mb-1.5">{tr('anki.language')}</span>
                     <select className="field" value={lang} onChange={e => setLang(e.target.value)}>
-                        <option value="">Detect from the text</option>
+                        <option value="">{tr('anki.detect')}</option>
                         {LEARN_LANGUAGES.map(l => <option key={l} value={l}>{languageName(l)}</option>)}
                     </select>
                 </label>
 
                 <div>
-                    <span className="label block mb-1.5">Add to</span>
+                    <span className="label block mb-1.5">{tr('anki.addTo')}</span>
                     <select className="field" value={String(target)} onChange={e => setTarget(e.target.value === 'new' ? 'new' : Number(e.target.value))}>
-                        <option value="new">A new list</option>
+                        <option value="new">{tr('anki.newList')}</option>
                         {lists.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
                     </select>
                     {target === 'new' && (
-                        <input className="field mt-2" value={listName} onChange={e => setListName(e.target.value)} placeholder="List name" aria-label="New list name" />
+                        <input className="field mt-2" value={listName} onChange={e => setListName(e.target.value)} placeholder={tr('anki.listName')} aria-label={tr('anki.newListName')} />
                     )}
                 </div>
 
@@ -150,9 +153,9 @@ export default function AnkiImportDialog({ deck, lists, onClose, onDone }: Props
                     <label className="flex items-start gap-2 text-[13px] cursor-pointer">
                         <input type="checkbox" className="mt-0.5" checked={keep} onChange={e => setKeep(e.target.checked)} style={{ accentColor: 'var(--accent)' }} />
                         <span>
-                            Keep my Anki progress
+                            {tr('anki.keep')}
                             <span className="block text-[12px] faint mt-0.5">
-                                {deck.studied} {deck.studied === 1 ? 'card was' : 'cards were'} studied in Anki. They keep their next review day here. Words you already saved keep their progress in LinguaReader.
+                                {tr('anki.keepHint', { count: deck.studied ?? 0 })}
                             </span>
                         </span>
                     </label>

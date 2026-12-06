@@ -42,6 +42,12 @@
   color-scheme: light;
 }
 
+/* Chinese interface: name the system CJK fonts so headings and labels don't fall back unevenly */
+html:lang(zh-CN) {
+  --font-ui: 'Inter', system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans SC', sans-serif;
+  --font-serif: 'Source Serif 4', Georgia, 'Songti SC', 'SimSun', 'Noto Serif CJK SC', 'Noto Serif SC', serif;
+}
+
 [data-theme='dark'] {
   --bg: #121211;
   --surface: #1a1a18;

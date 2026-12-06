@@ -1,20 +1,24 @@
 import { useEffect, useState } from 'react';
 import { Check, AlertCircle, Loader2 } from 'lucide-react';
 import { translateText, translationErrorMessage } from '../services/translationService';
+import { useT, type MessageKey } from '../i18n';
 
 type Provider = TranslationSettings['config']['provider'];
 type KeyProvider = Exclude<Provider, 'mymemory'>;
 type Notice = { type: 'ok' | 'error'; text: string } | null;
 
-const PROVIDERS: { id: Provider; name: string; note: string; keyUrl?: string }[] = [
-    { id: 'mymemory', name: 'MyMemory (free, no key)', note: 'Free service with a daily limit. No sign-up.' },
-    { id: 'deepl', name: 'DeepL', note: 'Free and Pro keys both work.', keyUrl: 'https://www.deepl.com/your-account/keys' },
-    { id: 'gemini', name: 'Google Gemini', note: 'Uses your own Gemini API key.', keyUrl: 'https://aistudio.google.com/apikey' },
-    { id: 'deepseek', name: 'DeepSeek', note: 'Uses your own DeepSeek API key.', keyUrl: 'https://platform.deepseek.com/api_keys' },
-    { id: 'custom', name: 'Custom (OpenAI-compatible)', note: 'Any endpoint that speaks the OpenAI chat completions API: OpenAI, OpenRouter, Groq, a local Ollama or LM Studio…' },
+/** name and note are keys under translationSettings.providers.<id> */
+const PROVIDERS: { id: Provider; keyUrl?: string }[] = [
+    { id: 'mymemory' },
+    { id: 'deepl', keyUrl: 'https://www.deepl.com/your-account/keys' },
+    { id: 'gemini', keyUrl: 'https://aistudio.google.com/apikey' },
+    { id: 'deepseek', keyUrl: 'https://platform.deepseek.com/api_keys' },
+    { id: 'custom' },
 ];
 
 export default function TranslationSettings({ open }: { open: boolean }) {
+    const t = useT();
+    const providerText = (id: Provider, part: 'name' | 'note') => t(`translationSettings.providers.${id}.${part}` as MessageKey);
     const [settings, setSettings] = useState<TranslationSettings | null>(null);
     const [key, setKey] = useState('');
     const [model, setModel] = useState('');
@@ -70,9 +74,9 @@ export default function TranslationSettings({ open }: { open: boolean }) {
             if (!ok) throw new Error();
             setKey('');
             await load();
-            flash({ type: 'ok', text: value ? 'Key saved.' : 'Key removed.' });
+            flash({ type: 'ok', text: value ? t('translationSettings.keySaved') : t('translationSettings.keyRemoved') });
         } catch {
-            flash({ type: 'error', text: value ? "Could not save the key. Check that it's the right kind of key." : 'Could not remove the key.' });
+            flash({ type: 'error', text: value ? t('translationSettings.keySaveFailed') : t('translationSettings.keyRemoveFailed') });
         } finally {
             setBusy(null);
         }
@@ -88,9 +92,9 @@ export default function TranslationSettings({ open }: { open: boolean }) {
             if (!ok || (provider === 'custom' && s.config.customBaseUrl !== baseUrl.trim()) || s.config.models[provider] !== (model.trim() || s.config.models[provider])) {
                 throw new Error();
             }
-            flash({ type: 'ok', text: 'Saved.' });
+            flash({ type: 'ok', text: t('translationSettings.saved') });
         } catch {
-            flash({ type: 'error', text: 'Could not save. The base URL must start with https:// (http:// only for localhost), and the model name can only use letters, digits and . _ - : / @ +' });
+            flash({ type: 'error', text: t('translationSettings.saveFailed') });
         } finally {
             setBusy(null);
         }
@@ -102,7 +106,7 @@ export default function TranslationSettings({ open }: { open: boolean }) {
         try {
             const target = localStorage.getItem('targetLang') || 'tr';
             const r = await translateText(target === 'en' ? 'Bonjour, comment ça va ?' : 'Hello, how are you?', target, { noFallback: true });
-            flash({ type: 'ok', text: `Works: "${r.translatedText}" (via ${r.source})` });
+            flash({ type: 'ok', text: t('translationSettings.works', { text: r.translatedText, source: r.source ?? '' }) });
         } catch (e) {
             flash({ type: 'error', text: translationErrorMessage(e) });
         } finally {
@@ -115,32 +119,32 @@ export default function TranslationSettings({ open }: { open: boolean }) {
     return (
         <div className="space-y-3">
             <div>
-                <label className="label block mb-1.5" htmlFor="tr-provider">Provider</label>
+                <label className="label block mb-1.5" htmlFor="tr-provider">{t('translationSettings.provider')}</label>
                 <select id="tr-provider" className="field" value={provider} onChange={e => choose(e.target.value as Provider)}>
-                    {PROVIDERS.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+                    {PROVIDERS.map(p => <option key={p.id} value={p.id}>{providerText(p.id, 'name')}</option>)}
                 </select>
                 <p className="text-[12px] faint mt-1.5">
-                    {info.note}
-                    {info.keyUrl && <> <a href={info.keyUrl} target="_blank" rel="noreferrer" style={{ color: 'var(--accent)' }}>Get a key</a></>}
+                    {providerText(info.id, 'note')}
+                    {info.keyUrl && <> <a href={info.keyUrl} target="_blank" rel="noreferrer" style={{ color: 'var(--accent)' }}>{t('translationSettings.getKey')}</a></>}
                 </p>
             </div>
 
             {provider === 'custom' && (
                 <div>
-                    <label className="label block mb-1.5" htmlFor="tr-base">Base URL</label>
+                    <label className="label block mb-1.5" htmlFor="tr-base">{t('translationSettings.baseUrl')}</label>
                     <input id="tr-base" className="field" placeholder="https://api.openai.com/v1" value={baseUrl} spellCheck={false} onChange={e => setBaseUrl(e.target.value)} />
                 </div>
             )}
 
             {keyStatus && (
                 <div>
-                    <label className="label block mb-1.5" htmlFor="tr-key">API key{provider === 'custom' && ' (optional for local servers)'}</label>
+                    <label className="label block mb-1.5" htmlFor="tr-key">{provider === 'custom' ? t('translationSettings.apiKeyOptional') : t('translationSettings.apiKey')}</label>
                     <div className="flex gap-2">
                         <input
                             id="tr-key"
                             type="password"
                             className="field"
-                            placeholder={keyStatus.saved ? `Saved key ending in ${keyStatus.hint}` : 'Paste your key'}
+                            placeholder={keyStatus.saved ? t('translationSettings.savedKey', { hint: keyStatus.hint ?? '' }) : t('translationSettings.pasteKey')}
                             value={key}
                             autoComplete="off"
                             spellCheck={false}
@@ -148,23 +152,23 @@ export default function TranslationSettings({ open }: { open: boolean }) {
                             onKeyDown={e => e.key === 'Enter' && key.trim() && saveKey(key.trim())}
                         />
                         <button className="btn btn-outline" onClick={() => saveKey(key.trim())} disabled={busy === 'key' || !key.trim()}>
-                            {keyStatus.saved ? 'Replace' : 'Save'}
+                            {keyStatus.saved ? t('translationSettings.replace') : t('common.save')}
                         </button>
                         {keyStatus.saved && (
-                            <button className="btn btn-ghost" onClick={() => saveKey('')} disabled={busy === 'key'}>Remove</button>
+                            <button className="btn btn-ghost" onClick={() => saveKey('')} disabled={busy === 'key'}>{t('common.remove')}</button>
                         )}
                     </div>
-                    <p className="text-[12px] faint mt-1.5">Stored encrypted on this computer. Never included in backups or phone sync.</p>
+                    <p className="text-[12px] faint mt-1.5">{t('translationSettings.keyStorage')}</p>
                 </div>
             )}
 
             {isLlm && (
                 <div>
-                    <label className="label block mb-1.5" htmlFor="tr-model">Model</label>
+                    <label className="label block mb-1.5" htmlFor="tr-model">{t('translationSettings.model')}</label>
                     <input
                         id="tr-model"
                         className="field"
-                        placeholder={provider === 'custom' ? 'e.g. gpt-4o-mini' : ''}
+                        placeholder={provider === 'custom' ? t('translationSettings.modelPlaceholder') : ''}
                         value={model}
                         spellCheck={false}
                         onChange={e => setModel(e.target.value)}
@@ -175,11 +179,11 @@ export default function TranslationSettings({ open }: { open: boolean }) {
 
             <div className="flex gap-2 items-center">
                 {isLlm && (
-                    <button className="btn btn-outline" onClick={saveDetails} disabled={busy === 'save' || !dirty}>Save</button>
+                    <button className="btn btn-outline" onClick={saveDetails} disabled={busy === 'save' || !dirty}>{t('common.save')}</button>
                 )}
                 <button className="btn btn-ghost" onClick={test} disabled={busy === 'test' || dirty}>
                     {busy === 'test' && <Loader2 size={14} className="animate-spin" />}
-                    Test translation
+                    {t('translationSettings.test')}
                 </button>
             </div>
 

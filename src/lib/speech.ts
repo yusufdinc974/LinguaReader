@@ -176,10 +176,18 @@ export async function speak(text: string, lang: string | null, rate = 0.9): Prom
     }
 }
 
-/** Language names for the UI, in English ("fr" → "French"). */
+let nameLocale = 'en';
+/** Set by the interface language (src/i18n), so language names follow it. */
+export function setLanguageNameLocale(locale: string) {
+    nameLocale = locale;
+}
+
+/** Language names for the UI, in the interface language ("fr" → "French", or "法语" in Chinese). */
 export function languageName(code: string) {
+    // "zh-CN" reads as "Chinese (China)"; the script is what matters here
+    const tag = code === 'zh-CN' ? 'zh-Hans' : code === 'zh-TW' ? 'zh-Hant' : code;
     try {
-        return new Intl.DisplayNames(['en'], { type: 'language' }).of(code) ?? code;
+        return new Intl.DisplayNames([nameLocale], { type: 'language' }).of(tag) ?? code;
     } catch {
         return code;
     }
