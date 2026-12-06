@@ -9,7 +9,7 @@ import { displayName } from '../lib/document';
 import SpeakButton, { SPEAK_EVENT } from '../components/SpeakButton';
 import { schedule, leavesSession, type Grade } from '../lib/srs';
 import { useStore } from '../store/useStore';
-import { useT } from '../i18n';
+import { sentenceGap, useT } from '../i18n';
 
 interface Item {
     question: QuizQuestion;
@@ -233,7 +233,7 @@ export default function Review() {
                         <p className="serif text-[30px] font-semibold mt-2">{t('review.complete')}</p>
                         <p className="muted mt-2">
                             {t.nodes('review.score', { score: <strong style={{ color: 'var(--text)' }}>{t('review.scoreOf', { n: firstTry, total })}</strong> })}
-                            {' '}{t('review.missed')}
+                            {sentenceGap(t.locale)}{t('review.missed')}
                         </p>
                         <div className="flex justify-center gap-2 mt-8">
                             <button className="btn btn-outline btn-lg" onClick={exit}>{t('common.done')}</button>

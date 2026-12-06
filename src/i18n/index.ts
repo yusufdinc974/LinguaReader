@@ -182,3 +182,6 @@ export function currentLocale(): UiLanguage {
 
 /** Key for a familiarity level's name (1 New … 5 Known). */
 export const levelKey = (level: number) => `levels.${level}` as MessageKey;
+
+/** Space between two sentences: none in Chinese, where sentences end with a full-width mark. */
+export const sentenceGap = (locale: UiLanguage) => (locale.startsWith('zh') ? '' : ' ');

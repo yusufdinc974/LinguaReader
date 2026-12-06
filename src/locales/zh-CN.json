@@ -1,5 +1,11 @@
 {
-  "nav": { "main": "主导航", "library": "书库", "reader": "阅读器", "words": "单词", "settings": "设置" },
+  "nav": {
+    "main": "主导航",
+    "library": "书库",
+    "reader": "阅读器",
+    "words": "单词",
+    "settings": "设置"
+  },
   "library": {
     "title": "书库",
     "today": "今天",
@@ -22,8 +28,21 @@
     "open": "打开",
     "recent": "最近"
   },
-  "common": { "close": "关闭", "cancel": "取消", "save": "保存", "remove": "移除", "delete": "删除", "done": "完成" },
-  "levels": { "1": "新词", "2": "见过", "3": "学习中", "4": "熟悉", "5": "已掌握" },
+  "common": {
+    "close": "关闭",
+    "cancel": "取消",
+    "save": "保存",
+    "remove": "移除",
+    "delete": "删除",
+    "done": "完成"
+  },
+  "levels": {
+    "1": "新词",
+    "2": "见过",
+    "3": "学习中",
+    "4": "熟悉",
+    "5": "已掌握"
+  },
   "card": {
     "translation": "翻译",
     "translating": "翻译中…",
@@ -126,11 +145,28 @@
     "moreCount": "更多释义（{count}）和例句",
     "source": "来自维基词典（Wiktionary），CC BY-SA 4.0。",
     "pos": {
-      "noun": "名词", "verb": "动词", "adj": "形容词", "adv": "副词", "prep": "介词", "conj": "连词",
-      "pron": "代词", "det": "限定词", "num": "数词", "intj": "感叹词", "name": "专有名词",
-      "phrase": "短语", "particle": "助词", "suffix": "后缀", "prefix": "前缀", "article": "冠词",
-      "postp": "后置词", "character": "字", "symbol": "符号", "abbrev": "缩写",
-      "proverb": "谚语", "contraction": "缩约形式"
+      "noun": "名词",
+      "verb": "动词",
+      "adj": "形容词",
+      "adv": "副词",
+      "prep": "介词",
+      "conj": "连词",
+      "pron": "代词",
+      "det": "限定词",
+      "num": "数词",
+      "intj": "感叹词",
+      "name": "专有名词",
+      "phrase": "短语",
+      "particle": "助词",
+      "suffix": "后缀",
+      "prefix": "前缀",
+      "article": "冠词",
+      "postp": "后置词",
+      "character": "字",
+      "symbol": "符号",
+      "abbrev": "缩写",
+      "proverb": "谚语",
+      "contraction": "缩约形式"
     }
   },
   "words": {
@@ -164,7 +200,7 @@
     "search": "在词单中搜索",
     "clearSearch": "清除搜索",
     "emptyTitle": "这个词单是空的",
-    "emptyBody": "在阅读器中打开 PDF，选中一个单词，然后选择{action}。",
+    "emptyBody": "在阅读器中打开 PDF，选中一个单词，然后选择“{action}”。",
     "goToReader": "前往阅读器",
     "noMatch": "没有与“{query}”匹配的单词。",
     "colWord": "单词",
@@ -195,7 +231,7 @@
     "nothingBody": "“{title}”中目前没有到期的单词。",
     "back": "返回单词",
     "complete": "本轮完成",
-    "score": "你第一次就答对了 {score}。",
+    "score": "第一次就答对：{score}。",
     "scoreOf": "{n} / {total}",
     "missed": "答错的单词会反复出现，直到你答对为止。",
     "again": "再来一轮",
@@ -263,7 +299,7 @@
     "syncHint": "两台设备需要连接同一个 Wi-Fi。",
     "showCode": "显示配对码",
     "qrAlt": "配对二维码",
-    "syncHow": "在手机应用中打开{button}，然后扫描二维码。",
+    "syncHow": "在手机应用中打开“{button}”，然后扫描二维码。",
     "syncButton": "与电脑同步",
     "codeExpiry": "配对码只能使用一次，10 分钟后失效。",
     "stop": "停止",
@@ -271,11 +307,26 @@
   },
   "translationSettings": {
     "providers": {
-      "mymemory": { "name": "MyMemory（免费，无需密钥）", "note": "免费服务，每天有使用上限。无需注册。" },
-      "deepl": { "name": "DeepL", "note": "免费版和专业版密钥都可以使用。" },
-      "gemini": { "name": "Google Gemini", "note": "使用你自己的 Gemini API 密钥。" },
-      "deepseek": { "name": "DeepSeek", "note": "使用你自己的 DeepSeek API 密钥。" },
-      "custom": { "name": "自定义（兼容 OpenAI）", "note": "任何支持 OpenAI Chat Completions API 的服务：OpenAI、OpenRouter、Groq、本地的 Ollama 或 LM Studio…" }
+      "mymemory": {
+        "name": "MyMemory（免费，无需密钥）",
+        "note": "免费服务，每天有使用上限。无需注册。"
+      },
+      "deepl": {
+        "name": "DeepL",
+        "note": "免费版和专业版密钥都可以使用。"
+      },
+      "gemini": {
+        "name": "Google Gemini",
+        "note": "使用你自己的 Gemini API 密钥。"
+      },
+      "deepseek": {
+        "name": "DeepSeek",
+        "note": "使用你自己的 DeepSeek API 密钥。"
+      },
+      "custom": {
+        "name": "自定义（兼容 OpenAI）",
+        "note": "任何支持 OpenAI Chat Completions API 的服务：OpenAI、OpenRouter、Groq、本地的 Ollama 或 LM Studio…"
+      }
     },
     "keySaved": "密钥已保存。",
     "keyRemoved": "密钥已移除。",

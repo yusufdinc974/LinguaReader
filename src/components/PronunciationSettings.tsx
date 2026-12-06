@@ -4,7 +4,7 @@ import {
     getLearnLang, getVoicePref, installedPiperVoices, languageName, LEARN_LANGUAGES, piperFamily, setLearnLang, setPiperVoices,
     setVoicePref, speak, systemVoices, voicesReady,
 } from '../lib/speech';
-import { useT, type Translator } from '../i18n';
+import { sentenceGap, useT, type Translator } from '../i18n';
 
 type CatalogVoice = Awaited<ReturnType<typeof window.electronAPI.ttsCatalog>>[number];
 type Progress = { key: string; stage: 'engine' | 'voice'; got: number; total: number };
@@ -152,7 +152,7 @@ export default function PronunciationSettings() {
                 </div>
                 {system.length === 0 && natural.length === 0 && (
                     <p className="text-[12px] faint mt-1.5">
-                        {t('voices.noSystemVoice', { language: languageName(lang) })} {supported ? t('voices.downloadOrAdd') : t('voices.addOne')}{' '}
+                        {t('voices.noSystemVoice', { language: languageName(lang) })}{sentenceGap(t.locale)}{supported ? t('voices.downloadOrAdd') : t('voices.addOne')}{sentenceGap(t.locale)}
                         {systemVoiceHelp(t)}
                     </p>
                 )}
