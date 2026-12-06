@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, dialog, Menu, shell, IpcMainInvokeEvent } from 'electron';
+import { app, BrowserWindow, ipcMain, dialog, Menu, shell, net, IpcMainInvokeEvent } from 'electron';
 import * as path from 'path';
 import * as fs from 'fs';
 import Database from 'better-sqlite3';
@@ -9,7 +9,8 @@ import { setupOcr } from './ocrService';
 import { setupTts } from './tts';
 import { setupDictionary } from './dictionary';
 import { configureSandbox, guardIpc, lockDownWebContents, makeAppUrlCheck, restrictRequests, FileGrants, filesFromArgv } from './security';
-import { deeplKeyStatus, getDeeplKey, isPlausibleDeeplKey, portableSettings, PORTABLE_SETTINGS, RENDERER_SETTINGS, setDeeplKey } from './secrets';
+import { deeplKeyStatus, getSecret, isPlausibleApiKey, isPlausibleDeeplKey, portableSettings, PORTABLE_SETTINGS, RENDERER_SETTINGS, secretStatus, setDeeplKey, setSecret, type SecretName } from './secrets';
+import { sanitizeConfig, translateMyMemory, translateWith, type FetchLike, type TranslationConfig } from './translation';
 import { isNewerVersion } from './version';
 import { parseBackup, type Backup } from './backup';
 import { buildApkg, readApkg, guessFields, wordsFrom, ankiText, wordsCsv, type AnkiPackage, type FieldMap } from './anki';
@@ -583,70 +584,64 @@ function setupIpcHandlers(): void {
         return true;
     });
 
-    ipcMain.handle('translate-text', async (_, text: string, targetLang: string = 'EN') => {
-        // 1. Get Settings
-        if (typeof text !== 'string' || typeof targetLang !== 'string' || !/^[A-Za-z-]{2,8}$/.test(targetLang)) {
+    // Translation provider settings. Keys never go back to the page: only whether one is saved and its last 4 characters.
+    const KEY_NAMES: Record<string, SecretName> = { deepl: 'deepl_api_key', gemini: 'gemini_api_key', deepseek: 'deepseek_api_key', custom: 'custom_api_key' };
+    const readTranslationConfig = (): TranslationConfig => {
+        const raw = (db?.prepare("SELECT value FROM user_settings WHERE key = 'translation_config'").get() as { value: string } | undefined)?.value;
+        if (!raw) {
+            // Before provider choice existed, a saved DeepL key meant "use DeepL"
+            const hasDeepl = db?.prepare("SELECT 1 FROM user_settings WHERE key IN ('deepl_api_key', 'deepl_api_key_enc')").get();
+            return sanitizeConfig({ provider: hasDeepl ? 'deepl' : 'mymemory' });
+        }
+        try {
+            return sanitizeConfig(JSON.parse(raw));
+        } catch {
+            return sanitizeConfig(null);
+        }
+    };
+    // net.fetch goes through Chromium's network stack, so it follows the system proxy (Node's fetch ignores it)
+    const netFetch: FetchLike = (url, init) => net.fetch(url, init as RequestInit) as ReturnType<FetchLike>;
+    const getProviderKey = async (p: keyof typeof KEY_NAMES) => (db ? getSecret(db, KEY_NAMES[p]) : null);
+
+    ipcMain.handle('get-translation-settings', async () => {
+        const keys: Record<string, { saved: boolean; hint: string }> = {};
+        for (const [p, name] of Object.entries(KEY_NAMES)) keys[p] = db ? await secretStatus(db, name) : { saved: false, hint: '' };
+        return { config: readTranslationConfig(), keys };
+    });
+
+    ipcMain.handle('set-translation-config', (_, config: unknown) => {
+        if (!db) return false;
+        const clean = sanitizeConfig({ ...readTranslationConfig(), ...(config && typeof config === 'object' ? config : {}) });
+        db.prepare("INSERT OR REPLACE INTO user_settings (key, value) VALUES ('translation_config', ?)").run(JSON.stringify(clean));
+        return true;
+    });
+
+    ipcMain.handle('set-provider-key', async (_, provider: string, key: string) => {
+        const name = KEY_NAMES[provider];
+        if (!db || !name || !isPlausibleApiKey(key)) return false;
+        if (provider === 'deepl' && !isPlausibleDeeplKey(key)) return false;
+        await setSecret(db, name, key);
+        return true;
+    });
+
+    ipcMain.handle('translate-text', async (_, text: string, targetLang: string = 'en', opts?: { noFallback?: boolean }) => {
+        if (typeof text !== 'string' || !text.trim() || text.length > 5000 || typeof targetLang !== 'string' || !/^[A-Za-z-]{2,8}$/.test(targetLang)) {
             throw new Error('Invalid translation request');
         }
-        const apiKey = db ? await getDeeplKey(db) : null;
-
-        // 2. Try DeepL if key exists
-        if (apiKey) {
-            try {
-                // DeepL requires target_lang to be uppercase
-                const response = await fetch('https://api-free.deepl.com/v2/translate', {
-                    method: 'POST',
-                    headers: {
-                        'Authorization': `DeepL-Auth-Key ${apiKey}`,
-                        'Content-Type': 'application/x-www-form-urlencoded',
-                    },
-                    body: new URLSearchParams({
-                        'text': text,
-                        'target_lang': targetLang.toUpperCase(),
-                    }).toString()
-                });
-
-                if (response.ok) {
-                    const data = await response.json();
-                    if (data.translations && data.translations.length > 0) {
-                        return {
-                            translatedText: data.translations[0].text,
-                            detectedLanguage: data.translations[0].detected_source_language,
-                            source: 'DeepL'
-                        };
-                    }
-                }
-                console.log('DeepL failed:', response.status, await response.text());
-                // Fall through to MyMemory logic
-            } catch (error) {
-                console.error('DeepL error:', error);
-                // Fall through to MyMemory logic
-            }
-        }
-
-        // 3. Fallback to MyMemory (Free)
+        const config = readTranslationConfig();
         try {
-            console.log('Using MyMemory fallback for translation');
-            // MyMemory expects pair like "en|it" or "autodetect|it"
-            const pair = `autodetect|${targetLang}`;
-            const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=${pair}`;
-            const response = await fetch(url);
-
-            if (!response.ok) throw new Error(`MyMemory failed: ${response.status}`);
-
-            const data = await response.json();
-            if (data.responseStatus !== 200) {
-                throw new Error(data.responseDetails || 'Translation failed');
-            }
-
-            return {
-                translatedText: data.responseData.translatedText,
-                detectedLanguage: data.responseData.detectedLanguage,
-                source: 'MyMemory (Free)'
-            };
+            return await translateWith(netFetch, config, getProviderKey, text, targetLang);
         } catch (error) {
-            console.error('Translation fallback failed:', error);
-            throw error;
+            console.error(`[translate] ${config.provider} failed:`, (error as Error).message);
+            if (config.provider === 'mymemory' || opts?.noFallback) throw error;
+            // Fall back to the free service so reading isn't blocked, and say why on the card
+            try {
+                const r = await translateMyMemory(netFetch, text, targetLang);
+                return { ...r, source: `MyMemory (Free), because ${(error as Error).message}` };
+            } catch (fallbackError) {
+                console.error('[translate] MyMemory fallback failed:', (fallbackError as Error).message);
+                throw error;
+            }
         }
     });
 

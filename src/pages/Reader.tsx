@@ -395,7 +395,7 @@ export default function Reader() {
         const savedAs = base ? { word: base, level: familiarity[base]?.level ?? 1 } : undefined;
         setCard(c => c && (result.status === 'fulfilled'
             ? { ...c, loading: false, translation: result.value.translatedText, source: result.value.source, detectedLanguage: result.value.detectedLanguage, savedAs }
-            : { ...c, loading: false, failed: true, savedAs }));
+            : { ...c, loading: false, failed: true, error: (result.reason as Error)?.message, savedAs }));
     };
 
     const saveToList = async (listId: number) => {

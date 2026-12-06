@@ -3,6 +3,9 @@ import type { OcrPage, ScriptId } from './ocr/types';
 import type { CatalogVoice as TtsCatalogVoice } from './tts';
 import type { DictEntry, DictionaryInfo } from './dictionary';
 import type { AnkiOpenResult, AnkiImportOptions } from './ankiTypes';
+import type { TranslationConfig } from './translation';
+
+type TranslationSettings = { config: TranslationConfig; keys: Record<string, { saved: boolean; hint: string }> };
 
 export interface PdfFile {
     name: string;
@@ -111,8 +114,11 @@ const electronAPI = {
     setDeeplKey: (key: string): Promise<boolean> => ipcRenderer.invoke('set-deepl-key', key),
 
     // Translation
-    translateText: (text: string, targetLang?: string): Promise<{ translatedText: string; detectedLanguage: string }> =>
-        ipcRenderer.invoke('translate-text', text, targetLang),
+    translateText: (text: string, targetLang?: string, opts?: { noFallback?: boolean }): Promise<{ translatedText: string; detectedLanguage: string; source: string }> =>
+        ipcRenderer.invoke('translate-text', text, targetLang, opts),
+    getTranslationSettings: (): Promise<TranslationSettings> => ipcRenderer.invoke('get-translation-settings'),
+    setTranslationConfig: (config: Partial<TranslationSettings['config']>): Promise<boolean> => ipcRenderer.invoke('set-translation-config', config),
+    setProviderKey: (provider: 'deepl' | 'gemini' | 'deepseek' | 'custom', key: string): Promise<boolean> => ipcRenderer.invoke('set-provider-key', provider, key),
 
     // Recent PDFs
     getRecentPdfs: (): Promise<RecentPdf[]> => ipcRenderer.invoke('get-recent-pdfs'),

@@ -11,6 +11,8 @@ export interface WordCardState {
     translation: string;
     loading: boolean;
     failed: boolean;
+    /** Why the translation failed, in words for the user. */
+    error?: string;
     source?: string;
     detectedLanguage?: string;
     /** The sentence the selection is in, saved with the word. */
@@ -90,7 +92,10 @@ export default function WordCard({ card, level, onLevel, lists, saved, onSave, o
                             <Loader2 size={13} className="animate-spin" /> Translating…
                         </span>
                     ) : card.failed ? (
-                        <span className="text-[13.5px]" style={{ color: 'var(--danger)' }}>Translation failed. Select the text again to retry.</span>
+                        <span className="text-[13.5px] block" style={{ color: 'var(--danger)' }}>
+                            Translation failed. Select the text again to retry.
+                            {card.error && <span className="block text-[12px] mt-1 break-words" style={{ color: 'var(--text-2)' }}>{card.error}</span>}
+                        </span>
                     ) : (
                         <p className="text-[15px] leading-snug break-words" style={{ color: 'var(--text-2)' }}>{card.translation}</p>
                     )}

@@ -1,11 +1,12 @@
-// The DeepL API key: stored encrypted with the OS keychain where there is one,
+// Translation API keys (DeepL, Gemini, DeepSeek, custom): stored encrypted with the OS keychain where there is one,
 // never sent to the renderer, never put in backups or phone sync.
 
 import { safeStorage } from 'electron';
 import type Database from 'better-sqlite3';
 
-const PLAIN = 'deepl_api_key';
-const ENCRYPTED = 'deepl_api_key_enc';
+/** API keys for the translation providers. Each is stored encrypted under `<name>_enc`. */
+export type SecretName = 'deepl_api_key' | 'gemini_api_key' | 'deepseek_api_key' | 'custom_api_key';
+export const SECRET_NAMES: SecretName[] = ['deepl_api_key', 'gemini_api_key', 'deepseek_api_key', 'custom_api_key'];
 
 /** Settings that may go into a backup or phone sync, and come back from one. */
 export const PORTABLE_SETTINGS = new Set(['target_language', 'theme']);
@@ -25,39 +26,49 @@ function get(db: Database.Database, key: string) {
     return (db.prepare('SELECT value FROM user_settings WHERE key = ?').get(key) as { value: string } | undefined)?.value;
 }
 
-export async function getDeeplKey(db: Database.Database): Promise<string | null> {
-    const enc = get(db, ENCRYPTED);
+export async function getSecret(db: Database.Database, name: SecretName): Promise<string | null> {
+    const enc = get(db, `${name}_enc`);
     if (enc) {
         try {
             const { result, shouldReEncrypt } = await safeStorage.decryptStringAsync(Buffer.from(enc, 'base64'));
-            if (shouldReEncrypt) await setDeeplKey(db, result);
+            if (shouldReEncrypt) await setSecret(db, name, result);
             return result;
         } catch (e) {
-            console.error('[secrets] Could not decrypt the DeepL key:', (e as Error).message);
+            console.error(`[secrets] Could not decrypt ${name}:`, (e as Error).message);
             return null;
         }
     }
-    return get(db, PLAIN) || null;
+    return get(db, name) || null;
 }
 
-export async function setDeeplKey(db: Database.Database, key: string) {
+export async function setSecret(db: Database.Database, name: SecretName, key: string) {
     // Encrypt first: better-sqlite3 transactions can't span an await.
     const encrypted = key && (await canEncrypt()) ? (await safeStorage.encryptStringAsync(key)).toString('base64') : null;
     const del = db.prepare('DELETE FROM user_settings WHERE key IN (?, ?)');
     const put = db.prepare('INSERT OR REPLACE INTO user_settings (key, value) VALUES (?, ?)');
     db.transaction(() => {
-        del.run(PLAIN, ENCRYPTED);
+        del.run(name, `${name}_enc`);
         if (!key) return;
-        if (encrypted) put.run(ENCRYPTED, encrypted);
-        else put.run(PLAIN, key);
+        if (encrypted) put.run(`${name}_enc`, encrypted);
+        else put.run(name, key);
     })();
 }
 
-/** What the settings screen shows: whether a key is saved, and its last 4 characters. */
-export async function deeplKeyStatus(db: Database.Database) {
-    const key = await getDeeplKey(db);
+/** Whether a key is saved, and its last 4 characters (never the key itself). */
+export async function secretStatus(db: Database.Database, name: SecretName) {
+    const key = await getSecret(db, name);
     return { saved: !!key, hint: key ? key.replace(/:fx$/, '').slice(-4) : '' };
 }
+
+/** API keys are printable ASCII without spaces; allow some slack in length. */
+export function isPlausibleApiKey(key: unknown): key is string {
+    return typeof key === 'string' && key.length <= 256 && /^[\x21-\x7e]*$/.test(key);
+}
+
+export const getDeeplKey = (db: Database.Database) => getSecret(db, 'deepl_api_key');
+export const setDeeplKey = (db: Database.Database, key: string) => setSecret(db, 'deepl_api_key', key);
+
+export const deeplKeyStatus = (db: Database.Database) => secretStatus(db, 'deepl_api_key');
 
 /** A DeepL key is a UUID with an optional ":fx" suffix; allow some slack. */
 export function isPlausibleDeeplKey(key: unknown): key is string {
