@@ -1,6 +1,14 @@
 # Contributing to LinguaReader
 
-Thanks for helping! This page has the details. The short version is in the [README](README.md#contributing).
+Thanks for helping! LinguaReader is a small project, and every bug report, test, translation and pull request makes a real difference. This page has the details. The short version is in the [README](README.md#contributing).
+
+## Good places to start
+
+- **[Good first issues](https://github.com/yusufdinc974/LinguaReader/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)** are small, well-described tasks that don't need deep knowledge of the code. Comment on one to say you're taking it, so nobody else starts the same thing.
+- **[Help wanted](https://github.com/yusufdinc974/LinguaReader/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22)** issues are bigger, but the approach is already agreed.
+- **Your language.** If you read a language other than English, you can help a lot without writing much code: test how word selection, OCR and translation behave in your script and report what goes wrong. The interface is English-only today, and translating it is planned. If you would like to translate it, especially into Simplified Chinese, say so in an issue.
+
+New here? Don't worry about getting everything right the first time. Open a draft pull request early and ask questions in it.
 
 ## Setting up
 
@@ -31,6 +39,10 @@ npm run dev
 5. In the pull request, say what changed and why, how you tested it, and add a screenshot or short clip for anything visible.
 
 Every pull request also builds and installs the app on Windows and macOS and checks that OCR still reads a scanned PDF and a manga page.
+
+## How review works
+
+The maintainer reviews every pull request before it's merged, usually within a few days. Expect a few comments or small change requests; that's normal and not a judgement of your work. Once it looks good, it's merged into `main` and ships in the next release.
 
 ## How the app is built
 
