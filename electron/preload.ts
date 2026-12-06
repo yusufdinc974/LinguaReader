@@ -118,7 +118,7 @@ const electronAPI = {
         ipcRenderer.invoke('translate-text', text, targetLang, opts),
     getTranslationSettings: (): Promise<TranslationSettings> => ipcRenderer.invoke('get-translation-settings'),
     setTranslationConfig: (config: Partial<TranslationSettings['config']>): Promise<boolean> => ipcRenderer.invoke('set-translation-config', config),
-    setProviderKey: (provider: 'deepl' | 'gemini' | 'deepseek' | 'custom', key: string): Promise<boolean> => ipcRenderer.invoke('set-provider-key', provider, key),
+    setProviderKey: (provider: 'deepl' | 'gemini' | 'deepseek' | 'custom', key: string): Promise<{ ok: boolean; error?: string }> => ipcRenderer.invoke('set-provider-key', provider, key),
 
     // Recent PDFs
     getRecentPdfs: (): Promise<RecentPdf[]> => ipcRenderer.invoke('get-recent-pdfs'),

@@ -43,7 +43,15 @@ export async function getSecret(db: Database.Database, name: SecretName): Promis
 
 export async function setSecret(db: Database.Database, name: SecretName, key: string) {
     // Encrypt first: better-sqlite3 transactions can't span an await.
-    const encrypted = key && (await canEncrypt()) ? (await safeStorage.encryptStringAsync(key)).toString('base64') : null;
+    let encrypted: string | null = null;
+    if (key && (await canEncrypt())) {
+        try {
+            encrypted = (await safeStorage.encryptStringAsync(key)).toString('base64');
+        } catch (e) {
+            // e.g. the macOS keychain refused access: keep the key usable, stored like on systems without a keychain
+            console.error(`[secrets] Could not encrypt ${name}, storing it unencrypted:`, (e as Error)?.message ?? e);
+        }
+    }
     const del = db.prepare('DELETE FROM user_settings WHERE key IN (?, ?)');
     const put = db.prepare('INSERT OR REPLACE INTO user_settings (key, value) VALUES (?, ?)');
     db.transaction(() => {

@@ -66,13 +66,14 @@ export default function TranslationSettings({ open }: { open: boolean }) {
         if (provider === 'mymemory') return;
         setBusy('key');
         try {
-            const ok = await window.electronAPI.setProviderKey(provider, value);
-            if (!ok) throw new Error();
+            const r = await window.electronAPI.setProviderKey(provider, value);
+            if (!r.ok) throw new Error(r.error);
             setKey('');
             await load();
             flash({ type: 'ok', text: value ? 'Key saved.' : 'Key removed.' });
-        } catch {
-            flash({ type: 'error', text: value ? "Could not save the key. Check that it's the right kind of key." : 'Could not remove the key.' });
+        } catch (e) {
+            const reason = (e as Error)?.message;
+            flash({ type: 'error', text: (value ? 'Could not save the key.' : 'Could not remove the key.') + (reason ? ` ${reason}` : '') });
         } finally {
             setBusy(null);
         }
