@@ -82,6 +82,13 @@ test('translation: provider error text and status reach the user', async () => {
     );
 });
 
+test('translation: Gemini list-wrapped 400 error keeps its message', async () => {
+    await assert.rejects(
+        translateWith(fake(400, [{ error: { code: 400, message: 'API key not valid. Please pass a valid API key.' } }]), { ...DEFAULT_CONFIG, provider: 'gemini' }, keys('bad'), 'hi', 'tr'),
+        /Gemini error 400\. Check the API key\. API key not valid/,
+    );
+});
+
 test('translation: custom endpoint', async () => {
     const calls: Call[] = [];
     const config = sanitizeConfig({ provider: 'custom', customBaseUrl: 'http://localhost:11434/v1/', models: { custom: 'qwen2.5:7b' } });

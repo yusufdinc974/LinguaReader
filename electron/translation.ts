@@ -107,13 +107,15 @@ async function call(fetchImpl: FetchLike, what: string, url: string, init: Param
         try {
             const body = await res.text();
             try {
-                const j = JSON.parse(body);
+                // Gemini wraps its error in a list: [{"error": {...}}]
+                const parsed = JSON.parse(body);
+                const j = Array.isArray(parsed) ? parsed[0] : parsed;
                 detail = j?.error?.message ?? j?.message ?? j?.responseDetails ?? (typeof j?.error === 'string' ? j.error : '') ?? '';
             } catch {
                 detail = body;
             }
         } catch { /* no body */ }
-        const hint = res.status === 401 || res.status === 403 ? ' Check the API key.' : res.status === 429 ? ' Rate limit or quota reached.' : res.status === 456 ? ' DeepL quota used up.' : '';
+        const hint = res.status === 401 || res.status === 403 || /api[ _-]?key/i.test(String(detail)) ? ' Check the API key.' : res.status === 429 ? ' Rate limit or quota reached.' : res.status === 456 ? ' DeepL quota used up.' : '';
         throw new TranslationError(`${what} error ${res.status}.${hint}${detail ? ` ${String(detail).slice(0, 200)}` : ''}`);
     }
     return res.json();
