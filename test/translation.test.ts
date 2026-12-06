@@ -89,6 +89,25 @@ test('translation: Gemini list-wrapped 400 error keeps its message', async () =>
     );
 });
 
+test('translation: retries once on 503, then explains', async () => {
+    const calls: Call[] = [];
+    let n = 0;
+    const flaky: FetchLike = async (url, init) => {
+        calls.push({ url, init });
+        const ok = ++n > 1;
+        const body = ok ? { choices: [{ message: { content: 'merhaba' } }] } : { error: { message: 'high demand' } };
+        return { ok, status: ok ? 200 : 503, json: async () => body, text: async () => JSON.stringify(body) };
+    };
+    const r = await translateWith(flaky, { ...DEFAULT_CONFIG, provider: 'gemini' }, keys('k'), 'hello', 'tr');
+    assert.equal(r.translatedText, 'merhaba');
+    assert.equal(calls.length, 2);
+    await assert.rejects(
+        translateWith(fake(503, { error: { message: 'high demand' } }), { ...DEFAULT_CONFIG, provider: 'gemini' }, keys('k'), 'hello', 'tr'),
+        /Gemini error 503\. The service is busy/,
+    );
+    assert.equal(sanitizeConfig({ models: { gemini: 'gemini-flash-latest' } }).models.gemini, 'gemini-flash-lite-latest');
+});
+
 test('translation: custom endpoint', async () => {
     const calls: Call[] = [];
     const config = sanitizeConfig({ provider: 'custom', customBaseUrl: 'http://localhost:11434/v1/', models: { custom: 'qwen2.5:7b' } });

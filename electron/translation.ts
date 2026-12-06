@@ -13,7 +13,7 @@ export interface TranslationConfig {
     customBaseUrl: string;
 }
 
-export const DEFAULT_MODELS = { gemini: 'gemini-flash-latest', deepseek: 'deepseek-flash', custom: '' };
+export const DEFAULT_MODELS = { gemini: 'gemini-flash-lite-latest', deepseek: 'deepseek-flash', custom: '' };
 
 export const DEFAULT_CONFIG: TranslationConfig = {
     provider: 'mymemory',
@@ -43,7 +43,9 @@ export const LANGUAGE_NAMES: Record<string, string> = {
     el: 'Greek', bg: 'Bulgarian',
 };
 
-const TIMEOUT_MS = 20_000;
+const TIMEOUT_MS = 30_000;
+const RETRY_STATUSES = new Set([429, 500, 502, 503]);
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 const MODEL_RE = /^[\w.:/@+-]{1,100}$/;
 
 /** Cleans up a config read from the database or sent by the settings page. */
@@ -54,7 +56,8 @@ export function sanitizeConfig(raw: unknown): TranslationConfig {
     return {
         provider: PROVIDERS.includes(r.provider as ProviderId) ? (r.provider as ProviderId) : 'mymemory',
         models: {
-            gemini: model(m.gemini, DEFAULT_MODELS.gemini) || DEFAULT_MODELS.gemini,
+            // gemini-flash-latest was the first default: often overloaded (503) and slow, so move it to the lite model
+            gemini: (m.gemini === 'gemini-flash-latest' ? '' : model(m.gemini, DEFAULT_MODELS.gemini)) || DEFAULT_MODELS.gemini,
             deepseek: model(m.deepseek, DEFAULT_MODELS.deepseek) || DEFAULT_MODELS.deepseek,
             custom: model(m.custom, ''),
         },
@@ -93,10 +96,15 @@ export function deeplEndpoint(key: string): string {
 
 class TranslationError extends Error {}
 
-async function call(fetchImpl: FetchLike, what: string, url: string, init: Parameters<FetchLike>[1]) {
+async function call(fetchImpl: FetchLike, what: string, url: string, init: Parameters<FetchLike>[1], retryDelayMs = 1500) {
     let res;
     try {
         res = await fetchImpl(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
+        // "High demand" and rate-limit answers are usually brief: try once more
+        if (RETRY_STATUSES.has(res.status)) {
+            await sleep(retryDelayMs);
+            res = await fetchImpl(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
+        }
     } catch (e) {
         const name = (e as Error)?.name;
         if (name === 'TimeoutError' || name === 'AbortError') throw new TranslationError(`${what} did not answer within ${TIMEOUT_MS / 1000} s. Check your connection or proxy.`);
@@ -115,7 +123,7 @@ async function call(fetchImpl: FetchLike, what: string, url: string, init: Param
                 detail = body;
             }
         } catch { /* no body */ }
-        const hint = res.status === 401 || res.status === 403 || /api[ _-]?key/i.test(String(detail)) ? ' Check the API key.' : res.status === 429 ? ' Rate limit or quota reached.' : res.status === 456 ? ' DeepL quota used up.' : '';
+        const hint = res.status === 401 || res.status === 403 || /api[ _-]?key/i.test(String(detail)) ? ' Check the API key.' : res.status === 429 ? ' Rate limit or quota reached.' : res.status === 503 ? ' The service is busy: try again, or pick another model in Settings.' : res.status === 456 ? ' DeepL quota used up.' : '';
         throw new TranslationError(`${what} error ${res.status}.${hint}${detail ? ` ${String(detail).slice(0, 200)}` : ''}`);
     }
     return res.json();
