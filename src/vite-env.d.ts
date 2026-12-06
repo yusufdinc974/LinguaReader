@@ -1,5 +1,14 @@
 /// <reference types="vite/client" />
 
+interface TranslationSettings {
+    config: {
+        provider: 'mymemory' | 'deepl' | 'gemini' | 'deepseek' | 'custom';
+        models: { gemini: string; deepseek: string; custom: string };
+        customBaseUrl: string;
+    };
+    keys: Record<'deepl' | 'gemini' | 'deepseek' | 'custom', { saved: boolean; hint: string }>;
+}
+
 interface RecentPdf {
     id: number;
     name: string;
@@ -141,7 +150,12 @@ interface Window {
         getDeeplKeyStatus: () => Promise<{ saved: boolean; hint: string }>;
         /** Saves the DeepL key (empty string removes it). */
         setDeeplKey: (key: string) => Promise<boolean>;
-        translateText: (text: string, targetLang?: string) => Promise<{ translatedText: string; detectedLanguage: string; source: string }>;
+        translateText: (text: string, targetLang?: string, opts?: { noFallback?: boolean }) => Promise<{ translatedText: string; detectedLanguage: string; source: string }>;
+        /** Chosen provider, model names, custom base URL, and which keys are saved (never the keys). */
+        getTranslationSettings: () => Promise<TranslationSettings>;
+        setTranslationConfig: (config: Partial<TranslationSettings['config']>) => Promise<boolean>;
+        /** Saves a provider's API key (empty string removes it). */
+        setProviderKey: (provider: 'deepl' | 'gemini' | 'deepseek' | 'custom', key: string) => Promise<boolean>;
 
         // Recent PDFs
         getRecentPdfs: () => Promise<RecentPdf[]>;

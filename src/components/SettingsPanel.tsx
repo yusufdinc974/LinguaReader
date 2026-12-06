@@ -4,6 +4,7 @@ import { X, Check, AlertCircle, Loader2 } from 'lucide-react';
 import type { Theme } from '../lib/theme';
 import PronunciationSettings from './PronunciationSettings';
 import DictionarySettings from './DictionarySettings';
+import TranslationSettings from './TranslationSettings';
 
 interface Props {
     open: boolean;
@@ -32,19 +33,14 @@ function Section({ title, description, children }: { title: string; description?
 
 export default function SettingsPanel({ open, onClose, theme, onThemeChange }: Props) {
     const navigate = useNavigate();
-    // The saved key never comes back to this page: only whether one is saved and its last 4 characters.
-    const [apiKey, setApiKey] = useState('');
-    const [keyStatus, setKeyStatus] = useState<{ saved: boolean; hint: string }>({ saved: false, hint: '' });
     const [notice, setNotice] = useState<Notice>(null);
-    const [busy, setBusy] = useState<'export' | 'import' | 'key' | 'sync' | null>(null);
+    const [busy, setBusy] = useState<'export' | 'import' | 'sync' | null>(null);
     const [syncInfo, setSyncInfo] = useState<SyncInfo | null>(null);
     const [syncStatus, setSyncStatus] = useState<SyncStatus | null>(null);
     const [version, setVersion] = useState('');
 
     useEffect(() => {
         if (!open) return;
-        setApiKey('');
-        window.electronAPI.getDeeplKeyStatus().then(setKeyStatus);
         window.electronAPI.getAppVersion().then(setVersion);
     }, [open]);
 
@@ -89,21 +85,6 @@ export default function SettingsPanel({ open, onClose, theme, onThemeChange }: P
     const flash = (n: Notice) => {
         setNotice(n);
         if (n?.type === 'ok') setTimeout(() => setNotice(null), 3500);
-    };
-
-    const saveKey = async (key: string) => {
-        setBusy('key');
-        try {
-            const ok = await window.electronAPI.setDeeplKey(key);
-            if (!ok) throw new Error('rejected');
-            setApiKey('');
-            setKeyStatus(await window.electronAPI.getDeeplKeyStatus());
-            flash({ type: 'ok', text: key ? 'DeepL key saved.' : 'DeepL key removed.' });
-        } catch {
-            flash({ type: 'error', text: key ? "Could not save the key. Check that it's a DeepL API key." : 'Could not remove the key.' });
-        } finally {
-            setBusy(null);
-        }
     };
 
     const toggleSync = async () => {
@@ -158,30 +139,8 @@ export default function SettingsPanel({ open, onClose, theme, onThemeChange }: P
                         </div>
                     </Section>
 
-                    <Section title="Translation" description="Without a key, the free MyMemory service is used.">
-                        <label className="label block mb-1.5" htmlFor="deepl-key">DeepL API key</label>
-                        <div className="flex gap-2">
-                            <input
-                                id="deepl-key"
-                                type="password"
-                                className="field"
-                                placeholder={keyStatus.saved ? `Saved key ending in ${keyStatus.hint}` : 'Optional'}
-                                value={apiKey}
-                                autoComplete="off"
-                                spellCheck={false}
-                                onChange={e => setApiKey(e.target.value)}
-                                onKeyDown={e => e.key === 'Enter' && apiKey.trim() && saveKey(apiKey.trim())}
-                            />
-                            <button className="btn btn-outline" onClick={() => saveKey(apiKey.trim())} disabled={busy === 'key' || !apiKey.trim()}>
-                                {keyStatus.saved ? 'Replace' : 'Save'}
-                            </button>
-                            {keyStatus.saved && (
-                                <button className="btn btn-ghost" onClick={() => saveKey('')} disabled={busy === 'key'}>
-                                    Remove
-                                </button>
-                            )}
-                        </div>
-                        <p className="text-[12px] faint mt-1.5">Stored encrypted on this computer. Never included in backups or phone sync.</p>
+                    <Section title="Translation" description="Which service translates what you select. Without a key, the free MyMemory service is used.">
+                        <TranslationSettings open={open} />
                     </Section>
 
                     <Section title="Pronunciation" description="Read words aloud with your computer's voices or a downloaded natural voice.">

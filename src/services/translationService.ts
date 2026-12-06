@@ -2,15 +2,22 @@ import type { TranslationResult } from '../types';
 
 export async function translateText(
     text: string,
-    targetLang: string = 'en'
+    targetLang: string = 'en',
+    opts?: { noFallback?: boolean }
 ): Promise<TranslationResult> {
     try {
-        // Delegate to main process (supports DeepL Key + MyMemory Fallback)
-        return await window.electronAPI.translateText(text, targetLang);
+        // The main process calls the provider chosen in Settings (MyMemory, DeepL, Gemini, DeepSeek or a custom endpoint)
+        return await window.electronAPI.translateText(text, targetLang, opts);
     } catch (error) {
         console.error('Translation failed:', error);
-        throw new Error('Translation failed. Please try again.');
+        throw new Error(translationErrorMessage(error));
     }
+}
+
+/** "Error invoking remote method 'translate-text': Error: X" → "X" */
+export function translationErrorMessage(error: unknown): string {
+    const msg = String((error as Error)?.message ?? error ?? '');
+    return msg.replace(/^Error invoking remote method '[^']+':\s*/, '').replace(/^(Error|TranslationError):\s*/, '').trim() || 'Translation failed.';
 }
 
 // Available languages for translation target
@@ -35,4 +42,11 @@ export const SUPPORTED_LANGUAGES = [
     { code: 'hu', name: 'Hungarian' },
     { code: 'id', name: 'Indonesian' },
     { code: 'ru', name: 'Russian' },
+    { code: 'zh-CN', name: 'Chinese (Simplified)' },
+    { code: 'zh-TW', name: 'Chinese (Traditional)' },
+    { code: 'ja', name: 'Japanese' },
+    { code: 'ko', name: 'Korean' },
+    { code: 'ar', name: 'Arabic' },
+    { code: 'el', name: 'Greek' },
+    { code: 'bg', name: 'Bulgarian' },
 ];
