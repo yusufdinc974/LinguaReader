@@ -1,6 +1,6 @@
 {
   "name": "linguareader",
-  "version": "1.4.1",
+  "version": "1.4.2",
   "description": "Read books, PDFs, manga and scans in the language you are learning: translate words, save them and review them with spaced repetition",
   "main": "dist-electron/main.js",
   "scripts": {
