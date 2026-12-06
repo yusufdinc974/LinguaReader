@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    chatCompletionsUrl, deeplEndpoint, deeplTarget, isAllowedBaseUrl, parseLlmReply, sanitizeConfig, translateWith,
+    chatCompletionsUrl, cleanApiKey, deeplEndpoint, deeplTarget, isAllowedBaseUrl, parseLlmReply, sanitizeConfig, translateWith,
     DEFAULT_CONFIG, type FetchLike,
 } from '../electron/translation.ts';
 
@@ -131,4 +131,10 @@ test('translation: config and URL checks', () => {
     assert.equal(c.models.deepseek, DEFAULT_CONFIG.models.deepseek);
     assert.equal(c.customBaseUrl, '');
     assert.deepEqual(parseLlmReply('just text'), { translation: 'just text', sourceLanguage: '' });
+});
+
+test('translation: pasted keys are cleaned', () => {
+    assert.equal(cleanApiKey(' sk-abc123\n'), 'sk-abc123');
+    assert.equal(cleanApiKey('ｓｋ－ａｂｃ１２３'), 'sk-abc123'); // full-width, typed with a CJK input method
+    assert.equal(cleanApiKey('\uFEFFAIza\u200Bxyz'), 'AIzaxyz');
 });
