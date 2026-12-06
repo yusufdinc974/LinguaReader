@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { X } from 'lucide-react';
+import { useT } from '../i18n';
 
 type UpdateStatus = 'idle' | 'checking' | 'available' | 'not-available' | 'downloading' | 'downloaded' | 'error';
 
@@ -11,6 +12,7 @@ interface UpdateInfo {
 }
 
 export default function UpdateNotification() {
+    const t = useT();
     const [info, setInfo] = useState<UpdateInfo>({ status: 'idle' });
     const [dismissed, setDismissed] = useState(false);
     const [current, setCurrent] = useState('');
@@ -38,19 +40,19 @@ export default function UpdateNotification() {
             <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                     <p className="text-[13px] font-semibold">
-                        {info.status === 'available' && `Version ${info.version} is available`}
-                        {info.status === 'downloading' && 'Downloading update'}
-                        {info.status === 'downloaded' && 'Update ready'}
-                        {info.status === 'error' && 'Update check failed'}
+                        {info.status === 'available' && t('update.available', { version: info.version ?? '' })}
+                        {info.status === 'downloading' && t('update.downloading')}
+                        {info.status === 'downloaded' && t('update.ready')}
+                        {info.status === 'error' && t('update.failed')}
                     </p>
                     <p className="text-[12.5px] muted mt-0.5">
-                        {info.status === 'available' && `You have v${current}.`}
+                        {info.status === 'available' && t('update.current', { version: current })}
                         {info.status === 'downloading' && `${Math.round(info.percent ?? 0)}%`}
-                        {info.status === 'downloaded' && 'Restart LinguaReader to finish.'}
-                        {info.status === 'error' && (info.message || 'Try again later.')}
+                        {info.status === 'downloaded' && t('update.restartHint')}
+                        {info.status === 'error' && (info.message || t('update.tryLater'))}
                     </p>
                 </div>
-                <button className="icon-btn -mr-2 -mt-1.5 shrink-0" onClick={() => setDismissed(true)} aria-label="Dismiss">
+                <button className="icon-btn -mr-2 -mt-1.5 shrink-0" onClick={() => setDismissed(true)} aria-label={t('update.dismiss')}>
                     <X size={15} />
                 </button>
             </div>
@@ -67,14 +69,14 @@ export default function UpdateNotification() {
                         className="btn btn-primary"
                         onClick={() => (isMac ? window.electronAPI.openReleasePage() : window.electronAPI.downloadUpdate())}
                     >
-                        {isMac ? 'Open download page' : 'Download'}
+                        {isMac ? t('update.openPage') : t('update.download')}
                     </button>
                 )}
                 {info.status === 'downloaded' && (
-                    <button className="btn btn-primary" onClick={() => window.electronAPI.installUpdate()}>Restart now</button>
+                    <button className="btn btn-primary" onClick={() => window.electronAPI.installUpdate()}>{t('update.restart')}</button>
                 )}
                 {info.status === 'error' && (
-                    <button className="btn btn-outline" onClick={retry}>Retry</button>
+                    <button className="btn btn-outline" onClick={retry}>{t('update.retry')}</button>
                 )}
             </div>
         </div>

@@ -1,12 +1,13 @@
 import { NavLink } from 'react-router-dom';
 import { Library, BookOpen, Layers, Settings } from 'lucide-react';
 import Logo from './Logo';
+import { useT } from '../i18n';
 
 const items = [
-    { to: '/', label: 'Library', icon: Library, end: true },
-    { to: '/reader', label: 'Reader', icon: BookOpen, end: false },
-    { to: '/words', label: 'Words', icon: Layers, end: false },
-];
+    { to: '/', label: 'nav.library', icon: Library, end: true },
+    { to: '/reader', label: 'nav.reader', icon: BookOpen, end: false },
+    { to: '/words', label: 'nav.words', icon: Layers, end: false },
+] as const;
 
 interface Props {
     onOpenSettings: () => void;
@@ -14,17 +15,18 @@ interface Props {
 }
 
 export default function Sidebar({ onOpenSettings, dueCount }: Props) {
+    const t = useT();
     return (
         <nav
             className="w-[60px] shrink-0 h-full flex flex-col items-center py-3 gap-1 border-r drag-region"
             style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}
-            aria-label="Main"
+            aria-label={t('nav.main')}
         >
             <div className="no-drag w-8 h-8 mb-3 flex items-center justify-center" title="LinguaReader">
                 <Logo size={32} />
             </div>
 
-            {items.map(({ to, label, icon: Icon, end }) => (
+            {items.map(({ to, label: key, icon: Icon, end }) => { const label = t(key); return (
                 <NavLink key={to} to={to} end={end} className="no-drag group relative" title={label}>
                     {({ isActive }) => (
                         <span
@@ -45,7 +47,7 @@ export default function Sidebar({ onOpenSettings, dueCount }: Props) {
                         </span>
                     )}
                 </NavLink>
-            ))}
+            ); })}
 
             <div className="flex-1" />
 
@@ -53,8 +55,8 @@ export default function Sidebar({ onOpenSettings, dueCount }: Props) {
                 onClick={onOpenSettings}
                 className="no-drag w-10 h-10 rounded-lg flex items-center justify-center transition-colors hover:bg-[var(--surface-2)]"
                 style={{ color: 'var(--text-3)' }}
-                title="Settings"
-                aria-label="Settings"
+                title={t('nav.settings')}
+                aria-label={t('nav.settings')}
             >
                 <Settings size={19} strokeWidth={1.75} />
             </button>

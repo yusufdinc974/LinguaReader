@@ -3,6 +3,7 @@ import { ChevronRight } from 'lucide-react';
 import type { EpubReaderDoc } from '../lib/document';
 import type { Highlighter } from '../lib/highlight';
 import { chapterTitle, renderChapter } from '../lib/epub';
+import { t } from '../i18n';
 
 interface Props {
     doc: EpubReaderDoc;
@@ -49,7 +50,7 @@ export default function EpubView({ doc, chapter, scale, highlighter, onNavigate,
         } catch (err) {
             console.error('EPUB chapter failed:', err);
             body = document.createElement('p');
-            body.textContent = 'This chapter could not be shown.';
+            body.textContent = t('reader.chapterFailed');
         }
         highlight(body, highlighter);
         host.replaceChildren(body);
@@ -73,7 +74,7 @@ export default function EpubView({ doc, chapter, scale, highlighter, onNavigate,
             <div ref={ref} onClick={onClick} />
             {chapter < doc.numPages && (
                 <button className="epub-next btn btn-outline" onClick={() => onNavigate(chapter + 1)}>
-                    <span className="truncate">{next ? `Next: ${next}` : 'Next chapter'}</span>
+                    <span className="truncate">{next ? t('reader.nextNamed', { title: next }) : t('reader.nextChapter')}</span>
                     <ChevronRight size={15} />
                 </button>
             )}

@@ -5,6 +5,7 @@ import type { Theme } from '../lib/theme';
 import PronunciationSettings from './PronunciationSettings';
 import DictionarySettings from './DictionarySettings';
 import TranslationSettings from './TranslationSettings';
+import { UI_LANGUAGES, useLocaleStore, useT, type UiLanguageSetting } from '../i18n';
 
 interface Props {
     open: boolean;
@@ -32,6 +33,9 @@ function Section({ title, description, children }: { title: string; description?
 }
 
 export default function SettingsPanel({ open, onClose, theme, onThemeChange }: Props) {
+    const t = useT();
+    const uiSetting = useLocaleStore(s => s.setting);
+    const setUiSetting = useLocaleStore(s => s.setSetting);
     const navigate = useNavigate();
     const [notice, setNotice] = useState<Notice>(null);
     const [busy, setBusy] = useState<'export' | 'import' | 'sync' | null>(null);
@@ -97,9 +101,9 @@ export default function SettingsPanel({ open, onClose, theme, onThemeChange }: P
         try {
             const r = await window.electronAPI.startSyncServer();
             if (r.success && r.info) setSyncInfo(r.info);
-            else flash({ type: 'error', text: r.error || 'Could not start phone sync.' });
+            else flash({ type: 'error', text: r.error || t('settings.syncFailed') });
         } catch {
-            flash({ type: 'error', text: 'Could not start phone sync.' });
+            flash({ type: 'error', text: t('settings.syncFailed') });
         } finally {
             setBusy(null);
         }
@@ -108,12 +112,12 @@ export default function SettingsPanel({ open, onClose, theme, onThemeChange }: P
     if (!open) return null;
 
     return (
-        <div className="fixed inset-0 z-[200] flex items-center justify-center p-6" role="dialog" aria-modal="true" aria-label="Settings">
+        <div className="fixed inset-0 z-[200] flex items-center justify-center p-6" role="dialog" aria-modal="true" aria-label={t('nav.settings')}>
             <div className="absolute inset-0" style={{ background: 'rgba(0,0,0,0.32)' }} onClick={onClose} />
             <div className="popover relative w-full max-w-[640px] max-h-[85vh] flex flex-col anim-in">
                 <header className="flex items-center justify-between h-14 px-6 border-b shrink-0" style={{ borderColor: 'var(--border)' }}>
-                    <h2 className="text-[15px] font-semibold">Settings</h2>
-                    <button className="icon-btn" onClick={onClose} aria-label="Close settings">
+                    <h2 className="text-[15px] font-semibold">{t('nav.settings')}</h2>
+                    <button className="icon-btn" onClick={onClose} aria-label={t('settings.close')}>
                         <X size={17} />
                     </button>
                 </header>
@@ -132,45 +136,65 @@ export default function SettingsPanel({ open, onClose, theme, onThemeChange }: P
                         </div>
                     )}
 
-                    <Section title="Appearance">
+                    <Section title={t('settings.appearance')}>
                         <div className="segmented">
-                            <button data-active={theme === 'light'} onClick={() => onThemeChange('light')}>Light</button>
-                            <button data-active={theme === 'dark'} onClick={() => onThemeChange('dark')}>Dark</button>
+                            <button data-active={theme === 'light'} onClick={() => onThemeChange('light')}>{t('settings.light')}</button>
+                            <button data-active={theme === 'dark'} onClick={() => onThemeChange('dark')}>{t('settings.dark')}</button>
                         </div>
                     </Section>
 
-                    <Section title="Translation" description="Which service translates what you select. Without a key, the free MyMemory service is used.">
+                    <Section title={t('settings.uiLanguage')} description={t('settings.uiLanguageHint')}>
+                        <select
+                            className="field w-56"
+                            value={uiSetting}
+                            onChange={e => setUiSetting(e.target.value as UiLanguageSetting)}
+                            aria-label={t('settings.uiLanguage')}
+                        >
+                            <option value="system">{t('settings.uiLanguageSystem')}</option>
+                            {UI_LANGUAGES.map(l => <option key={l.code} value={l.code}>{l.name}</option>)}
+                        </select>
+                        {t.locale !== 'en' && (
+                            <p className="text-[12px] faint mt-2">
+                                {t('settings.uiLanguageHelp')}{' '}
+                                <a className="underline" style={{ color: 'var(--accent)' }} href="https://github.com/yusufdinc974/LinguaReader/blob/main/docs/TRANSLATING.md" target="_blank" rel="noreferrer">
+                                    {t('settings.uiLanguageHelpLink')}
+                                </a>
+                            </p>
+                        )}
+                    </Section>
+
+                    <Section title={t('settings.translation')} description={t('settings.translationHint')}>
                         <TranslationSettings open={open} />
                     </Section>
 
-                    <Section title="Pronunciation" description="Read words aloud with your computer's voices or a downloaded natural voice.">
+                    <Section title={t('settings.pronunciation')} description={t('settings.pronunciationHint')}>
                         <PronunciationSettings />
                     </Section>
 
-                    <Section title="Dictionaries" description="Definitions, examples and synonyms on the word card, offline.">
+                    <Section title={t('settings.dictionaries')} description={t('settings.dictionariesHint')}>
                         <DictionarySettings />
                     </Section>
 
-                    <Section title="Import and export" description="Backups, Anki decks and CSV files, all in one place on the Words page.">
+                    <Section title={t('settings.io')} description={t('settings.ioHint')}>
                         <button className="btn btn-outline" onClick={() => { onClose(); navigate('/words', { state: { importExport: true } }); }}>
-                            Open Import / Export
+                            {t('settings.openIo')}
                         </button>
                     </Section>
 
-                    <Section title="Phone sync" description="Both devices need to be on the same Wi-Fi.">
+                    <Section title={t('settings.sync')} description={t('settings.syncHint')}>
                         {!syncInfo ? (
                             <button className="btn btn-outline" onClick={toggleSync} disabled={busy === 'sync'}>
                                 {busy === 'sync' && <Loader2 size={14} className="animate-spin" />}
-                                Show pairing code
+                                {t('settings.showCode')}
                             </button>
                         ) : (
                             <div className="flex gap-5 items-start">
                                 <div className="p-2 rounded-md bg-white shrink-0" style={{ border: '1px solid var(--border)' }}>
-                                    <img src={syncInfo.qrDataURL} alt="Pairing QR code" className="w-32 h-32 block" />
+                                    <img src={syncInfo.qrDataURL} alt={t('settings.qrAlt')} className="w-32 h-32 block" />
                                 </div>
                                 <div className="min-w-0 text-[13px]">
-                                    <p className="muted">In the phone app, open <strong className="font-medium" style={{ color: 'var(--text)' }}>Sync with Desktop</strong> and scan the code.</p>
-                                    <p className="text-[12px] faint mt-2">The code works for one sync and expires in 10 minutes.</p>
+                                    <p className="muted">{t.nodes('settings.syncHow', { button: <strong className="font-medium" style={{ color: 'var(--text)' }}>{t('settings.syncButton')}</strong> })}</p>
+                                    <p className="text-[12px] faint mt-2">{t('settings.codeExpiry')}</p>
                                     <p className="font-mono text-[12px] faint mt-1">{syncInfo.ip}:{syncInfo.port}</p>
 
                                     {syncStatus && (
@@ -186,14 +210,14 @@ export default function SettingsPanel({ open, onClose, theme, onThemeChange }: P
                                     )}
 
                                     <button className="btn btn-ghost mt-3 -ml-3" onClick={toggleSync}>
-                                        {syncStatus?.status === 'completed' ? 'Done' : 'Stop'}
+                                        {syncStatus?.status === 'completed' ? t('common.done') : t('settings.stop')}
                                     </button>
                                 </div>
                             </div>
                         )}
                     </Section>
 
-                    <Section title="About">
+                    <Section title={t('settings.about')}>
                         <p className="text-[13px] muted">LinguaReader {version && `v${version}`}</p>
                     </Section>
                 </div>

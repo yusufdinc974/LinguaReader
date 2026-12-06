@@ -4,6 +4,7 @@ import {
     getLearnLang, getVoicePref, installedPiperVoices, languageName, LEARN_LANGUAGES, piperFamily, setLearnLang, setPiperVoices,
     setVoicePref, speak, systemVoices, voicesReady,
 } from '../lib/speech';
+import { sentenceGap, useT, type Translator } from '../i18n';
 
 type CatalogVoice = Awaited<ReturnType<typeof window.electronAPI.ttsCatalog>>[number];
 type Progress = { key: string; stage: 'engine' | 'voice'; got: number; total: number };
@@ -19,11 +20,11 @@ const voiceLabel = (k: string) => {
     return `${pretty} (${code.replace('_', '-')})`;
 };
 
-function systemVoiceHelp() {
+function systemVoiceHelp(t: Translator) {
     const ua = navigator.userAgent;
-    if (/Windows/.test(ua)) return 'Windows: Settings → Time & language → Speech → Add voices.';
-    if (/Mac/.test(ua)) return 'macOS: System Settings → Accessibility → Spoken Content → System voice → Manage voices.';
-    return 'Linux: install speech-dispatcher with an espeak or RHVoice voice.';
+    if (/Windows/.test(ua)) return t('voices.helpWindows');
+    if (/Mac/.test(ua)) return t('voices.helpMac');
+    return t('voices.helpLinux');
 }
 
 /** A short sample in the language itself: its own name ("français", "Türkçe"). */
@@ -36,6 +37,7 @@ function sample(lang: string) {
 }
 
 export default function PronunciationSettings() {
+    const t = useT();
     const [learn, setLearn] = useState(getLearnLang);
     const [lang, setLang] = useState(() => getLearnLang() || 'en');
     const [, setTick] = useState(0);
@@ -49,7 +51,7 @@ export default function PronunciationSettings() {
     const [pref, setPref] = useState(() => getVoicePref(lang));
 
     useEffect(() => {
-        voicesReady().then(() => setTick(t => t + 1));
+        voicesReady().then(() => setTick(n => n + 1));
         window.electronAPI.ttsStatus().then(s => {
             setSupported(s.supported);
             setInstalled(s.voices);
@@ -117,7 +119,7 @@ export default function PronunciationSettings() {
     const test = async () => {
         setError('');
         const r = await speak(sample(lang), lang);
-        if (!r.ok) setError(r.reason === 'no-voice' ? `There's no voice for ${languageName(lang)} yet.` : r.message || 'Could not play the voice.');
+        if (!r.ok) setError(r.reason === 'no-voice' ? t('voices.noVoiceFor', { language: languageName(lang) }) : r.message || t('voices.playFailed'));
     };
 
     const pct = progress && progress.total > 0 ? Math.round((progress.got / progress.total) * 100) : null;
@@ -125,45 +127,45 @@ export default function PronunciationSettings() {
     return (
         <div className="grid gap-4">
             <div>
-                <label className="label block mb-1.5" htmlFor="learn-lang">Language you're learning</label>
+                <label className="label block mb-1.5" htmlFor="learn-lang">{t('voices.learning')}</label>
                 <select id="learn-lang" className="field" value={learn} onChange={e => chooseLearn(e.target.value)}>
-                    <option value="">Not set (detect from the text)</option>
+                    <option value="">{t('voices.notSet')}</option>
                     {LEARN_LANGUAGES.map(l => <option key={l} value={l}>{languageName(l)}</option>)}
                 </select>
-                <p className="text-[12px] faint mt-1.5">Used to read words aloud when the language can't be detected.</p>
+                <p className="text-[12px] faint mt-1.5">{t('voices.learningHint')}</p>
             </div>
 
             <div>
-                <label className="label block mb-1.5" htmlFor="voice-lang">Voice for</label>
+                <label className="label block mb-1.5" htmlFor="voice-lang">{t('voices.voiceFor')}</label>
                 <div className="flex gap-2">
                     <select id="voice-lang" className="field w-40 shrink-0" value={lang} onChange={e => setLang(e.target.value)}>
                         {LEARN_LANGUAGES.map(l => <option key={l} value={l}>{languageName(l)}</option>)}
                     </select>
-                    <select className="field" value={pref} onChange={e => choosePref(e.target.value)} aria-label="Voice">
-                        <option value="">Best available</option>
-                        {natural.map(k => <option key={k} value={`piper:${k}`}>Natural: {voiceLabel(k)}</option>)}
+                    <select className="field" value={pref} onChange={e => choosePref(e.target.value)} aria-label={t('voices.voice')}>
+                        <option value="">{t('voices.best')}</option>
+                        {natural.map(k => <option key={k} value={`piper:${k}`}>{t('voices.naturalOption', { name: voiceLabel(k) })}</option>)}
                         {system.map(v => <option key={v.voiceURI} value={`system:${v.voiceURI}`}>{v.name}</option>)}
                     </select>
-                    <button className="btn btn-outline shrink-0" onClick={test} disabled={system.length === 0 && natural.length === 0} title="Play a sample">
-                        <Volume2 size={14} /> Test
+                    <button className="btn btn-outline shrink-0" onClick={test} disabled={system.length === 0 && natural.length === 0} title={t('voices.playSample')}>
+                        <Volume2 size={14} /> {t('voices.test')}
                     </button>
                 </div>
                 {system.length === 0 && natural.length === 0 && (
                     <p className="text-[12px] faint mt-1.5">
-                        Your computer has no {languageName(lang)} voice. {supported ? 'Download a natural voice below, or add one to your system. ' : 'Add one to your system. '}
-                        {systemVoiceHelp()}
+                        {t('voices.noSystemVoice', { language: languageName(lang) })}{sentenceGap(t.locale)}{supported ? t('voices.downloadOrAdd') : t('voices.addOne')}{sentenceGap(t.locale)}
+                        {systemVoiceHelp(t)}
                     </p>
                 )}
             </div>
 
             {supported && (
                 <div>
-                    <p className="label mb-1.5">Natural voices</p>
-                    <p className="text-[12px] faint mb-2">Free voices that sound more natural and work offline: Piper voices for many languages, and Kokoro for English and Chinese. Each is a one-time download, plus the voice engine (about 20 MB) the first time.</p>
+                    <p className="label mb-1.5">{t('voices.natural')}</p>
+                    <p className="text-[12px] faint mb-2">{t('voices.naturalHint')}</p>
                     {natural.map(k => (
                         <div key={k} className="flex items-center gap-2 py-1.5 text-[13px]">
                             <span className="flex-1 truncate">{voiceLabel(k)}</span>
-                            <button className="icon-btn w-7 h-7 hover:!text-[var(--danger)]" onClick={() => remove(k)} title="Remove this voice" aria-label={`Remove ${k}`}>
+                            <button className="icon-btn w-7 h-7 hover:!text-[var(--danger)]" onClick={() => remove(k)} title={t('voices.remove')} aria-label={t('voices.removeNamed', { name: k })}>
                                 <Trash2 size={14} />
                             </button>
                         </div>
@@ -171,10 +173,10 @@ export default function PronunciationSettings() {
                     {catalog === null ? (
                         <button className="btn btn-outline" onClick={loadCatalog} disabled={loadingCatalog}>
                             {loadingCatalog ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
-                            Find {languageName(lang)} voices
+                            {t('voices.find', { language: languageName(lang) })}
                         </button>
                     ) : offered.length === 0 ? (
-                        <p className="text-[12.5px] muted">No natural voice for {languageName(lang)} yet.</p>
+                        <p className="text-[12.5px] muted">{t('voices.noneFor', { language: languageName(lang) })}</p>
                     ) : (
                         <div className="grid gap-1 max-h-52 overflow-auto">
                             {offered.filter(v => !installed.includes(v.key)).map(v => {
@@ -185,7 +187,7 @@ export default function PronunciationSettings() {
                                             {v.name} <span className="faint">· {v.country || v.code} · {v.quality} · {MB(v.sizeBytes)}</span>
                                         </span>
                                         <button className="btn btn-outline h-7 px-2.5" disabled={progress !== null} onClick={() => install(v.key)}>
-                                            {busy ? <><Loader2 size={13} className="animate-spin" /> {progress?.stage === 'engine' ? 'Engine' : 'Voice'} {pct !== null ? `${pct}%` : ''}</> : 'Download'}
+                                            {busy ? <><Loader2 size={13} className="animate-spin" /> {progress?.stage === 'engine' ? t('voices.engine') : t('voices.voice')} {pct !== null ? `${pct}%` : ''}</> : t('update.download')}
                                         </button>
                                     </div>
                                 );

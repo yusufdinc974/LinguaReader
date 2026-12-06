@@ -11,6 +11,7 @@ import ReviewSetup from '../components/ReviewSetup';
 import AnkiImportDialog from '../components/AnkiImportDialog';
 import ImportExportDialog from '../components/ImportExportDialog';
 import type { AnkiOpenResult } from '../../electron/ankiTypes';
+import { useT, levelKey, type Translator } from '../i18n';
 
 interface Schedule {
     overdue: number;
@@ -24,7 +25,7 @@ interface Schedule {
 
 type Counts = Record<number, { total: number; due: number }>;
 
-function nextReviewLabel(iso?: string) {
+function nextReviewLabel(t: Translator, iso?: string) {
     if (!iso) return '—';
     const d = new Date(iso);
     const today = new Date();
@@ -32,28 +33,29 @@ function nextReviewLabel(iso?: string) {
     const day = new Date(d);
     day.setHours(0, 0, 0, 0);
     const diff = Math.round((day.getTime() - today.getTime()) / 86400000);
-    if (diff <= 0) return 'Due';
-    if (diff === 1) return 'Tomorrow';
-    if (diff < 7) return `In ${diff} days`;
-    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    if (diff <= 0) return t('words.due');
+    if (diff === 1) return t('words.tomorrow');
+    if (diff < 7) return t('words.inDays', { count: diff });
+    return d.toLocaleDateString(t.locale, { month: 'short', day: 'numeric' });
 }
 
 function Upcoming({ days, dueNow }: { days: Schedule['upcomingDays']; dueNow: number }) {
+    const t = useT();
     const data = Array.from({ length: 14 }, (_, i) => {
         const d = new Date();
         d.setDate(d.getDate() + i);
         const key = d.toISOString().split('T')[0];
         const n = (days[key] || 0);
-        return { key, label: d.toLocaleDateString('en-US', { weekday: 'short', day: 'numeric' }), n: i === 0 ? Math.max(n, dueNow) : n };
+        return { key, label: d.toLocaleDateString(t.locale, { weekday: 'short', day: 'numeric' }), n: i === 0 ? Math.max(n, dueNow) : n };
     });
     const max = Math.max(1, ...data.map(d => d.n));
     return (
-        <div className="flex items-end gap-[3px] h-8" aria-label="Reviews over the next 14 days">
+        <div className="flex items-end gap-[3px] h-8" aria-label={t('words.upcomingLabel')}>
             {data.map((d, i) => (
                 <div
                     key={d.key}
                     className="flex-1 rounded-[2px]"
-                    title={`${i === 0 ? 'Today' : d.label}: ${d.n}`}
+                    title={t('words.upcomingBar', { day: i === 0 ? t('library.today') : d.label, count: d.n })}
                     style={{
                         height: `${Math.max(8, (d.n / max) * 100)}%`,
                         background: d.n === 0 ? 'var(--surface-3)' : i === 0 ? 'var(--accent)' : 'var(--text-3)',
@@ -66,6 +68,7 @@ function Upcoming({ days, dueNow }: { days: Schedule['upcomingDays']; dueNow: nu
 }
 
 export default function Words() {
+    const t = useT();
     const navigate = useNavigate();
     const location = useLocation();
     const bumpData = useStore(s => s.bumpData);
@@ -151,9 +154,9 @@ export default function Words() {
     };
 
     const deleteList = (list: WordList) => setConfirm({
-        title: `Delete “${list.name}”?`,
-        message: 'The list is removed. Words that are not in any other list are deleted too.',
-        label: 'Delete list',
+        title: t('words.deleteListTitle', { name: list.name }),
+        message: t('words.deleteListBody'),
+        label: t('words.deleteList'),
         run: async () => {
             await window.electronAPI.deleteWordList(list.id);
             setSelectedId(null);
@@ -162,9 +165,9 @@ export default function Words() {
     });
 
     const removeWord = (word: Word) => setConfirm({
-        title: `Remove “${word.word}”?`,
-        message: 'It is removed from this list. If it is not in any other list, it is deleted.',
-        label: 'Remove',
+        title: t('words.removeWordTitle', { word: word.word }),
+        message: t('words.removeWordBody'),
+        label: t('common.remove'),
         run: async () => {
             if (!selected) return;
             await window.electronAPI.removeWordFromList(word.id, selected.id);
@@ -180,7 +183,7 @@ export default function Words() {
         if (r.success) {
             await loadWords(selected.id);
             bumpData();
-        } else flash(r.message || 'Could not move the word.');
+        } else flash(r.message || t('words.moveFailed'));
     };
 
     const filtered = useMemo(() => {
@@ -206,9 +209,9 @@ export default function Words() {
             <aside className="w-[260px] shrink-0 flex flex-col border-r" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
                 <div className="px-5 pt-6 pb-5 border-b" style={{ borderColor: 'var(--border)' }}>
                     <div className="flex items-center justify-between">
-                        <h1 className="serif text-[24px] font-semibold leading-none">Words</h1>
-                        <button className="btn btn-ghost h-7 px-2 text-[12.5px] gap-1 -mr-2" onClick={() => setIo(true)} title="Import and export (Anki, CSV, backups)">
-                            <ArrowDownUp size={13} /> Import / Export
+                        <h1 className="serif text-[24px] font-semibold leading-none">{t('nav.words')}</h1>
+                        <button className="btn btn-ghost h-7 px-2 text-[12.5px] gap-1 -mr-2" onClick={() => setIo(true)} title={t('words.ioTitle')}>
+                            <ArrowDownUp size={13} /> {t('words.io')}
                         </button>
                     </div>
 
@@ -216,9 +219,9 @@ export default function Words() {
                         <>
                             <div className="grid grid-cols-3 mt-5 mb-4">
                                 {[
-                                    { n: dueNow, l: 'Due now', strong: dueNow > 0 },
-                                    { n: schedule.dueSoon, l: 'Soon' },
-                                    { n: learned, l: 'Learned' },
+                                    { n: dueNow, l: t('words.dueNow'), strong: dueNow > 0 },
+                                    { n: schedule.dueSoon, l: t('words.soon') },
+                                    { n: learned, l: t('words.learned') },
                                 ].map(s => (
                                     <div key={s.l}>
                                         <p className="text-[20px] font-semibold tabular-nums leading-none" style={{ color: s.strong ? 'var(--accent)' : 'var(--text)' }}>{s.n}</p>
@@ -227,7 +230,7 @@ export default function Words() {
                                 ))}
                             </div>
                             <Upcoming days={schedule.upcomingDays} dueNow={dueNow} />
-                            <p className="text-[11px] faint mt-1.5 flex justify-between"><span>Today</span><span>2 weeks</span></p>
+                            <p className="text-[11px] faint mt-1.5 flex justify-between"><span>{t('library.today')}</span><span>{t('words.twoWeeks')}</span></p>
 
                             <div className="relative mt-4" data-popover>
                                 <button
@@ -235,7 +238,7 @@ export default function Words() {
                                     onClick={() => setReviewFor(r => (r === 'all' ? null : 'all'))}
                                 >
                                     <Play size={13} />
-                                    {dueNow > 0 ? `Review ${dueNow} due` : 'Practice all words'}
+                                    {dueNow > 0 ? t('words.reviewDue', { count: dueNow }) : t('words.practiceAll')}
                                 </button>
                                 {reviewFor === 'all' && (
                                     <ReviewSetup align="left" listId={null} listName="" total={totalWords} due={dueNow} onClose={() => setReviewFor(null)} />
@@ -246,8 +249,8 @@ export default function Words() {
                 </div>
 
                 <div className="flex items-center justify-between px-5 pt-4 pb-2">
-                    <span className="label">Lists</span>
-                    <button className="icon-btn w-7 h-7 -mr-1.5" onClick={() => setCreating(true)} title="New list" aria-label="New list">
+                    <span className="label">{t('words.lists')}</span>
+                    <button className="icon-btn w-7 h-7 -mr-1.5" onClick={() => setCreating(true)} title={t('words.newList')} aria-label={t('words.newList')}>
                         <Plus size={15} />
                     </button>
                 </div>
@@ -255,8 +258,8 @@ export default function Words() {
                 <div className="flex-1 overflow-auto px-2 pb-4">
                     {lists?.length === 0 && (
                         <div className="px-3 py-2">
-                            <p className="text-[12.5px] faint">No lists yet.</p>
-                            <button className="btn btn-outline mt-3" onClick={() => setCreating(true)}><Plus size={14} /> New list</button>
+                            <p className="text-[12.5px] faint">{t('reader.noLists')}</p>
+                            <button className="btn btn-outline mt-3" onClick={() => setCreating(true)}><Plus size={14} /> {t('words.newList')}</button>
 
                         </div>
                     )}
@@ -292,15 +295,15 @@ export default function Words() {
                                         <h2 className="serif text-[26px] font-semibold leading-tight truncate">{selected.name}</h2>
                                     </div>
                                     <p className="muted text-[13px] mt-1">
-                                        {selCounts?.total ?? 0} {selCounts?.total === 1 ? 'word' : 'words'}
-                                        {selCounts && selCounts.due > 0 && <> · <span style={{ color: 'var(--accent)' }}>{selCounts.due} due</span></>}
+                                        {t('words.wordCount', { count: selCounts?.total ?? 0 })}
+                                        {selCounts && selCounts.due > 0 && <> · <span style={{ color: 'var(--accent)' }}>{t('words.dueCount', { count: selCounts.due })}</span></>}
                                         {selected.description && <> · {selected.description}</>}
                                     </p>
                                 </div>
                                 <div className="flex items-center gap-1.5 shrink-0">
                                     <div className="relative" data-popover>
                                         <button className="btn btn-primary" disabled={words.length === 0} onClick={() => setReviewFor(r => (r === 'list' ? null : 'list'))}>
-                                            <Play size={13} /> Review
+                                            <Play size={13} /> {t('words.review')}
                                         </button>
                                         {reviewFor === 'list' && (
                                             <ReviewSetup
@@ -313,15 +316,15 @@ export default function Words() {
                                         )}
                                     </div>
                                     <div className="relative" data-popover>
-                                        <button className="icon-btn" data-active={listMenu} onClick={() => setListMenu(m => !m)} aria-label="List options">
+                                        <button className="icon-btn" data-active={listMenu} onClick={() => setListMenu(m => !m)} aria-label={t('words.listOptions')}>
                                             <MoreHorizontal size={17} />
                                         </button>
                                         {listMenu && (
                                             <div className="popover absolute right-0 top-full mt-1.5 w-56 p-1 z-50 anim-in">
-                                                <button className="menu-item" onClick={() => { setListMenu(false); setIo(true); }}>Export this list…</button>
+                                                <button className="menu-item" onClick={() => { setListMenu(false); setIo(true); }}>{t('words.exportList')}</button>
                                                 <div className="h-px my-1" style={{ background: 'var(--border)' }} />
                                                 <button className="menu-item" style={{ color: 'var(--danger)' }} onClick={() => { setListMenu(false); deleteList(selected); }}>
-                                                    Delete list…
+                                                    {t('words.deleteListMenu')}
                                                 </button>
                                             </div>
                                         )}
@@ -332,9 +335,9 @@ export default function Words() {
                             {words.length > 0 && (
                                 <div className="relative mt-5 max-w-[360px]">
                                     <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 faint" />
-                                    <input className="field pl-8 pr-8" placeholder="Search this list" value={query} onChange={e => setQuery(e.target.value)} />
+                                    <input className="field pl-8 pr-8" placeholder={t('words.search')} value={query} onChange={e => setQuery(e.target.value)} />
                                     {query && (
-                                        <button className="absolute right-1.5 top-1/2 -translate-y-1/2 icon-btn w-6 h-6" onClick={() => setQuery('')} aria-label="Clear search">
+                                        <button className="absolute right-1.5 top-1/2 -translate-y-1/2 icon-btn w-6 h-6" onClick={() => setQuery('')} aria-label={t('words.clearSearch')}>
                                             <X size={13} />
                                         </button>
                                     )}
@@ -345,27 +348,28 @@ export default function Words() {
                         <div className="flex-1 overflow-auto px-10 pb-10">
                             {words.length === 0 ? (
                                 <div className="mt-10 max-w-[360px]">
-                                    <p className="serif text-[18px] font-semibold">This list is empty</p>
-                                    <p className="muted mt-1">Open a PDF in the Reader, select a word, and choose <em>Save to list</em>.</p>
-                                    <button className="btn btn-outline mt-4" onClick={() => navigate('/reader')}>Go to Reader</button>
+                                    <p className="serif text-[18px] font-semibold">{t('words.emptyTitle')}</p>
+                                    <p className="muted mt-1">{t.nodes('words.emptyBody', { action: <em>{t('card.save')}</em> })}</p>
+                                    <button className="btn btn-outline mt-4" onClick={() => navigate('/reader')}>{t('words.goToReader')}</button>
                                 </div>
                             ) : filtered.length === 0 ? (
-                                <p className="muted mt-6">No words match “{query}”.</p>
+                                <p className="muted mt-6">{t('words.noMatch', { query })}</p>
                             ) : (
                                 <table className="w-full text-[13.5px] border-collapse">
                                     <thead>
                                         <tr className="text-left">
-                                            <th className="label font-medium py-2 pr-4 w-[34%] border-b" style={{ borderColor: 'var(--border)' }}>Word</th>
-                                            <th className="label font-medium py-2 pr-4 border-b" style={{ borderColor: 'var(--border)' }}>Translation</th>
-                                            <th className="label font-medium py-2 pr-4 w-[110px] border-b" style={{ borderColor: 'var(--border)' }}>Level</th>
-                                            <th className="label font-medium py-2 pr-4 w-[100px] border-b" style={{ borderColor: 'var(--border)' }}>Next</th>
+                                            <th className="label font-medium py-2 pr-4 w-[34%] border-b" style={{ borderColor: 'var(--border)' }}>{t('words.colWord')}</th>
+                                            <th className="label font-medium py-2 pr-4 border-b" style={{ borderColor: 'var(--border)' }}>{t('words.colTranslation')}</th>
+                                            <th className="label font-medium py-2 pr-4 w-[110px] border-b" style={{ borderColor: 'var(--border)' }}>{t('words.colLevel')}</th>
+                                            <th className="label font-medium py-2 pr-4 w-[100px] border-b" style={{ borderColor: 'var(--border)' }}>{t('words.colNext')}</th>
                                             <th className="w-[72px] border-b" style={{ borderColor: 'var(--border)' }} />
                                         </tr>
                                     </thead>
                                     <tbody>
                                         {filtered.map(w => {
-                                            const lvl = LEVELS[w.familiarity_level || 1] ?? LEVELS[1];
-                                            const next = nextReviewLabel(w.next_review_date);
+                                            const lvlNum = LEVELS[w.familiarity_level || 1] ? w.familiarity_level || 1 : 1;
+                                            const lvl = LEVELS[lvlNum];
+                                            const next = nextReviewLabel(t, w.next_review_date);
                                             const others = lists?.filter(l => l.id !== selected.id) ?? [];
                                             return (
                                                 <tr key={w.id} className="group border-b hover:bg-[var(--surface)]" style={{ borderColor: 'var(--border)' }}>
@@ -383,22 +387,22 @@ export default function Words() {
                                                     <td className="py-2.5 pr-4 align-top">
                                                         <span className="inline-flex items-center gap-1.5 text-[12.5px] muted">
                                                             <span className="w-3 h-[3px] rounded-full" style={{ background: lvl.color }} />
-                                                            {lvl.label}
+                                                            {t(levelKey(lvlNum))}
                                                         </span>
                                                     </td>
-                                                    <td className="py-2.5 pr-4 align-top text-[12.5px] tabular-nums" style={{ color: next === 'Due' ? 'var(--accent)' : 'var(--text-3)' }}>
+                                                    <td className="py-2.5 pr-4 align-top text-[12.5px] tabular-nums" style={{ color: next === t('words.due') ? 'var(--accent)' : 'var(--text-3)' }}>
                                                         {next}
                                                     </td>
                                                     <td className="py-1.5 align-top">
                                                         <div className={`flex justify-end gap-0.5 ${rowMenu === w.id ? '' : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100'}`}>
                                                             <div className="relative" data-popover>
-                                                                <button className="icon-btn w-7 h-7" onClick={() => setRowMenu(m => (m === w.id ? null : w.id))} title="Move to list" aria-label="Move to list">
+                                                                <button className="icon-btn w-7 h-7" onClick={() => setRowMenu(m => (m === w.id ? null : w.id))} title={t('words.moveToList')} aria-label={t('words.moveToList')}>
                                                                     <ArrowRightLeft size={14} />
                                                                 </button>
                                                                 {rowMenu === w.id && (
                                                                     <div className="popover absolute right-0 top-full mt-1 w-52 p-1 z-50 anim-in">
-                                                                        <p className="label px-2 pt-1.5 pb-1">Move to</p>
-                                                                        {others.length === 0 && <p className="text-[12.5px] faint px-2 py-1.5">No other lists.</p>}
+                                                                        <p className="label px-2 pt-1.5 pb-1">{t('words.moveTo')}</p>
+                                                                        {others.length === 0 && <p className="text-[12.5px] faint px-2 py-1.5">{t('words.noOtherLists')}</p>}
                                                                         {others.map(l => (
                                                                             <button key={l.id} className="menu-item" onClick={() => moveWord(w, l.id)}>
                                                                                 <span className="dot" style={{ background: l.color || DEFAULT_LIST_COLOR }} />
@@ -408,7 +412,7 @@ export default function Words() {
                                                                     </div>
                                                                 )}
                                                             </div>
-                                                            <button className="icon-btn w-7 h-7 hover:!text-[var(--danger)]" onClick={() => removeWord(w)} title="Remove" aria-label="Remove word">
+                                                            <button className="icon-btn w-7 h-7 hover:!text-[var(--danger)]" onClick={() => removeWord(w)} title={t('common.remove')} aria-label={t('words.removeWord')}>
                                                                 <Trash2 size={14} />
                                                             </button>
                                                         </div>
@@ -423,30 +427,30 @@ export default function Words() {
                     </>
                 ) : lists && lists.length === 0 ? (
                     <div className="flex-1 flex flex-col items-center justify-center text-center px-6">
-                        <p className="serif text-[22px] font-semibold">Make your first list</p>
-                        <p className="muted mt-1.5 max-w-[340px]">Lists group the words you save while reading, and each one gets its own highlight color.</p>
-                        <button className="btn btn-primary btn-lg mt-6" onClick={() => setCreating(true)}><Plus size={15} /> New list</button>
-                        <button className="btn btn-ghost mt-2" onClick={() => setIo(true)}><ArrowDownUp size={14} /> Or import an Anki deck or a backup</button>
+                        <p className="serif text-[22px] font-semibold">{t('words.firstListTitle')}</p>
+                        <p className="muted mt-1.5 max-w-[340px]">{t('words.firstListBody')}</p>
+                        <button className="btn btn-primary btn-lg mt-6" onClick={() => setCreating(true)}><Plus size={15} /> {t('words.newList')}</button>
+                        <button className="btn btn-ghost mt-2" onClick={() => setIo(true)}><ArrowDownUp size={14} /> {t('words.orImport')}</button>
                     </div>
                 ) : null}
             </section>
 
             {creating && (
                 <Dialog
-                    title="New list"
+                    title={t('words.newList')}
                     onClose={() => setCreating(false)}
                     footer={
                         <>
-                            <button className="btn btn-ghost" onClick={() => setCreating(false)}>Cancel</button>
-                            <button className="btn btn-primary" disabled={!newName.trim()} onClick={createList}>Create</button>
+                            <button className="btn btn-ghost" onClick={() => setCreating(false)}>{t('common.cancel')}</button>
+                            <button className="btn btn-primary" disabled={!newName.trim()} onClick={createList}>{t('words.create')}</button>
                         </>
                     }
                 >
-                    <label className="label block mb-1.5" htmlFor="list-name">Name</label>
-                    <input id="list-name" className="field" autoFocus value={newName} onChange={e => setNewName(e.target.value)} onKeyDown={e => e.key === 'Enter' && createList()} placeholder="e.g. Novel vocabulary" />
-                    <label className="label block mt-4 mb-1.5" htmlFor="list-desc">Description</label>
-                    <input id="list-desc" className="field" value={newDesc} onChange={e => setNewDesc(e.target.value)} placeholder="Optional" />
-                    <p className="label mt-4 mb-2">Highlight color</p>
+                    <label className="label block mb-1.5" htmlFor="list-name">{t('words.name')}</label>
+                    <input id="list-name" className="field" autoFocus value={newName} onChange={e => setNewName(e.target.value)} onKeyDown={e => e.key === 'Enter' && createList()} placeholder={t('words.namePlaceholder')} />
+                    <label className="label block mt-4 mb-1.5" htmlFor="list-desc">{t('words.description')}</label>
+                    <input id="list-desc" className="field" value={newDesc} onChange={e => setNewDesc(e.target.value)} placeholder={t('words.optional')} />
+                    <p className="label mt-4 mb-2">{t('words.color')}</p>
                     <div className="flex gap-2">
                         {LIST_COLORS.map(c => (
                             <button
@@ -454,7 +458,7 @@ export default function Words() {
                                 onClick={() => setNewColor(c)}
                                 className="w-6 h-6 rounded-full transition-transform"
                                 style={{ background: c, boxShadow: newColor === c ? `0 0 0 2px var(--surface), 0 0 0 4px ${c}` : 'none' }}
-                                aria-label={`Color ${c}`}
+                                aria-label={t('words.colorLabel', { color: c })}
                             />
                         ))}
                     </div>

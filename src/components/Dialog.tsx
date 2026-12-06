@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
+import { useT } from '../i18n';
 
 interface Props {
     title: string;
@@ -40,13 +41,14 @@ export function ConfirmDialog({ title, message, confirmLabel, onConfirm, onClose
     onConfirm: () => void;
     onClose: () => void;
 }) {
+    const t = useT();
     return (
         <Dialog
             title={title}
             onClose={onClose}
             footer={
                 <>
-                    <button className="btn btn-ghost" onClick={onClose}>Cancel</button>
+                    <button className="btn btn-ghost" onClick={onClose}>{t('common.cancel')}</button>
                     <button
                         className="btn"
                         style={{ background: 'var(--danger)', color: '#fff' }}

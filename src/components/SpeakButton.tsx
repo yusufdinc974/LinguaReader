@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Loader2, Volume2 } from 'lucide-react';
 import { languageName, speak, wordLang } from '../lib/speech';
+import { useT } from '../i18n';
 
 interface Props {
     text: string;
@@ -24,6 +25,7 @@ export const openPronunciationSettings = () => window.dispatchEvent(new CustomEv
 
 /** A speaker button that reads `text` aloud, with a hint when no voice is installed. */
 export default function SpeakButton({ text, langs = [], context, size = 15, className = '', auto = false, shortcut }: Props) {
+    const t = useT();
     const [busy, setBusy] = useState(false);
     const [hint, setHint] = useState<string | null>(null);
     const lang = wordLang(text, context, ...langs);
@@ -35,9 +37,9 @@ export default function SpeakButton({ text, langs = [], context, size = 15, clas
         const r = await speak(text, lang);
         setBusy(false);
         if (r.ok) return;
-        if (r.reason === 'no-lang') setHint('Which language is this? Choose the language you’re learning in Settings.');
-        else if (r.reason === 'no-voice') setHint(`No ${languageName(r.lang ?? '')} voice yet.`);
-        else setHint(r.message ? `Couldn't play it: ${r.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '')}` : "Couldn't play it.");
+        if (r.reason === 'no-lang') setHint(t('speak.noLang'));
+        else if (r.reason === 'no-voice') setHint(t('speak.noVoice', { language: languageName(r.lang ?? '') }));
+        else setHint(r.message ? t('speak.failedWith', { error: r.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') }) : t('speak.failed'));
     };
     ref.current = play;
 
@@ -56,8 +58,8 @@ export default function SpeakButton({ text, langs = [], context, size = 15, clas
 
     useEffect(() => {
         if (!hint) return;
-        const t = setTimeout(() => setHint(null), 6000);
-        return () => clearTimeout(t);
+        const timer = setTimeout(() => setHint(null), 6000);
+        return () => clearTimeout(timer);
     }, [hint]);
 
     return (
@@ -67,8 +69,8 @@ export default function SpeakButton({ text, langs = [], context, size = 15, clas
                 className={`icon-btn ${className}`}
                 onClick={e => { e.stopPropagation(); play(); }}
                 onMouseUp={e => e.stopPropagation()}
-                title={`Listen${shortcut ? ` (${shortcut})` : ''}`}
-                aria-label="Listen"
+                title={shortcut ? t('speak.listenKey', { key: shortcut }) : t('speak.listen')}
+                aria-label={t('speak.listen')}
             >
                 {busy ? <Loader2 size={size} className="animate-spin" /> : <Volume2 size={size} />}
             </button>
@@ -76,7 +78,7 @@ export default function SpeakButton({ text, langs = [], context, size = 15, clas
                 <span className="popover absolute left-1/2 -translate-x-1/2 top-full mt-1.5 w-60 p-2.5 z-[130] text-[12.5px] leading-snug anim-in text-left" role="status">
                     {hint}{' '}
                     <button className="underline" style={{ color: 'var(--accent)' }} onClick={e => { e.stopPropagation(); openPronunciationSettings(); setHint(null); }}>
-                        Voice settings
+                        {t('speak.voiceSettings')}
                     </button>
                 </span>
             )}

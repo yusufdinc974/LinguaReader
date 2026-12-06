@@ -3,6 +3,7 @@ import { BookText, ChevronDown } from 'lucide-react';
 import type { DictEntry } from '../types';
 import { languageName } from '../lib/speech';
 import { openPronunciationSettings } from './SpeakButton';
+import { useT, type MessageKey } from '../i18n';
 
 let installedCache: Promise<string[]> | null = null;
 /** Installed dictionary languages (refreshed when Settings changes them). */
@@ -14,10 +15,12 @@ export function forgetInstalledDictionaries() {
     installedCache = null;
 }
 
-const POS: Record<string, string> = { adj: 'adjective', adv: 'adverb', prep: 'preposition', conj: 'conjunction', pron: 'pronoun', det: 'determiner', num: 'numeral', intj: 'interjection', name: 'proper noun', phrase: 'phrase', particle: 'particle', suffix: 'suffix', prefix: 'prefix' };
+/** Parts of speech with a name in the locale files (dict.pos.*); others show as the dictionary writes them. */
+const POS = new Set(['noun', 'verb', 'adj', 'adv', 'prep', 'conj', 'pron', 'det', 'num', 'intj', 'name', 'phrase', 'particle', 'suffix', 'prefix', 'article', 'postp', 'character', 'symbol', 'abbrev', 'proverb', 'contraction']);
 
 /** Definitions, examples and synonyms for `text`, from the offline dictionary of `lang`. */
 export default function DictionaryPanel({ text, lang }: { text: string; lang: string | null }) {
+    const t = useT();
     const [state, setState] = useState<{ status: 'loading' | 'missing' | 'none' | 'done'; entries: DictEntry[] }>({ status: 'loading', entries: [] });
     const [more, setMore] = useState(false);
 
@@ -51,24 +54,24 @@ export default function DictionaryPanel({ text, lang }: { text: string; lang: st
         if (!lang) return null;
         return (
             <button className="mt-2 flex items-center gap-1.5 text-[12px] faint hover:underline" onClick={openPronunciationSettings}>
-                <BookText size={12} /> Get the {languageName(lang)} dictionary for definitions
+                <BookText size={12} /> {t('dict.get', { language: languageName(lang) })}
             </button>
         );
     }
-    if (state.status === 'none') return <p className="mt-2 text-[12px] faint">Not in the {languageName(lang ?? '')} dictionary.</p>;
+    if (state.status === 'none') return <p className="mt-2 text-[12px] faint">{t('dict.notFound', { language: languageName(lang ?? '') })}</p>;
 
     // Short view: first entry, first 3 senses
     const entries = more ? state.entries : state.entries.slice(0, 1);
     const hidden = state.entries.length - 1 + Math.max(0, state.entries[0].senses.length - 3);
     return (
-        <div className="mt-2.5 pt-2.5 border-t max-h-64 overflow-auto text-[13px] leading-snug" style={{ borderColor: 'var(--border)' }} aria-label="Dictionary">
+        <div className="mt-2.5 pt-2.5 border-t max-h-64 overflow-auto text-[13px] leading-snug" style={{ borderColor: 'var(--border)' }} aria-label={t('dict.label')}>
             {entries.map((e, i) => (
                 <div key={i} className={i > 0 ? 'mt-3' : ''}>
                     <p className="text-[12px] faint">
                         {(i > 0 || e.word.toLowerCase() !== text.trim().toLowerCase()) && <span className="serif text-[13.5px] font-semibold" style={{ color: 'var(--text)' }}>{e.word} </span>}
-                        <span className="italic">{POS[e.pos] ?? e.pos}</span>
+                        <span className="italic">{POS.has(e.pos) ? t(`dict.pos.${e.pos}` as MessageKey) : e.pos}</span>
                         {e.ipa && <span> · {e.ipa}</span>}
-                        {e.viaForm && e.viaForm !== 'form' && e.viaForm !== 'reading' && <span> · {text.trim()} is the {e.viaForm} form</span>}
+                        {e.viaForm && e.viaForm !== 'form' && e.viaForm !== 'reading' && <span> · {t('dict.isForm', { word: text.trim(), form: e.viaForm })}</span>}
                     </p>
                     <ol className="mt-1 grid gap-1.5 list-decimal pl-5 marker:text-[11px] marker:text-[var(--text-3)]">
                         {(more ? e.senses : e.senses.slice(0, 3)).map((s, j) => (
@@ -85,16 +88,16 @@ export default function DictionaryPanel({ text, lang }: { text: string; lang: st
                             </li>
                         ))}
                     </ol>
-                    {e.synonyms && e.synonyms.length > 0 && <p className="text-[11.5px] faint mt-1">Synonyms: {e.synonyms.join(', ')}</p>}
-                    {e.antonyms && e.antonyms.length > 0 && <p className="text-[11.5px] faint mt-0.5">Opposite: {e.antonyms.join(', ')}</p>}
+                    {e.synonyms && e.synonyms.length > 0 && <p className="text-[11.5px] faint mt-1">{t('dict.synonyms', { list: e.synonyms.join(', ') })}</p>}
+                    {e.antonyms && e.antonyms.length > 0 && <p className="text-[11.5px] faint mt-0.5">{t('dict.opposite', { list: e.antonyms.join(', ') })}</p>}
                 </div>
             ))}
             {!more && (hidden > 0 || state.entries.some(e => e.senses.some(s => s.e?.length))) && (
                 <button className="mt-1.5 text-[12px] flex items-center gap-0.5" style={{ color: 'var(--accent)' }} onClick={() => setMore(true)}>
-                    More{hidden > 0 ? ` (${hidden})` : ''} and examples <ChevronDown size={12} />
+                    {hidden > 0 ? t('dict.moreCount', { count: hidden }) : t('dict.more')} <ChevronDown size={12} />
                 </button>
             )}
-            {more && <p className="text-[10.5px] faint mt-2">From Wiktionary, CC BY-SA 4.0.</p>}
+            {more && <p className="text-[10.5px] faint mt-2">{t('dict.source')}</p>}
         </div>
     );
 }

@@ -6,7 +6,7 @@ Thanks for helping! LinguaReader is a small project, and every bug report, test,
 
 - **[Good first issues](https://github.com/yusufdinc974/LinguaReader/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)** are small, well-described tasks that don't need deep knowledge of the code. Comment on one to say you're taking it, so nobody else starts the same thing.
 - **[Help wanted](https://github.com/yusufdinc974/LinguaReader/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22)** issues are bigger, but the approach is already agreed.
-- **Your language.** If you read a language other than English, you can help a lot without writing much code: test how word selection, OCR and translation behave in your script and report what goes wrong. The interface is English-only today, and translating it is planned. If you would like to translate it, especially into Simplified Chinese, say so in an issue.
+- **Your language.** If you read a language other than English, you can help a lot without writing much code: test how word selection, OCR and translation behave in your script and report what goes wrong. You can also translate the interface: the Simplified Chinese draft especially needs a native speaker's review. [docs/TRANSLATING.md](docs/TRANSLATING.md) explains how, no coding needed.
 
 New here? Don't worry about getting everything right the first time. Open a draft pull request early and ask questions in it.
 
@@ -64,7 +64,7 @@ LinguaReader is an Electron app with a React renderer.
 
 - TypeScript everywhere, with no type errors.
 - Match the style of the code around your change: 4-space indent, single quotes, small functions with clear names.
-- Interface text is short, plain English, written for language learners.
+- Interface text is short, plain English, written for language learners. It lives in `src/locales/en.json`, never directly in a component: see [docs/TRANSLATING.md](docs/TRANSLATING.md#for-developers).
 
 ## Reporting bugs
 

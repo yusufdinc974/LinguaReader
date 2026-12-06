@@ -5,6 +5,7 @@ import { LEVELS, DEFAULT_LIST_COLOR } from '../lib/words';
 import SpeakButton from './SpeakButton';
 import DictionaryPanel from './DictionaryPanel';
 import { wordLang } from '../lib/speech';
+import { useT, levelKey } from '../i18n';
 
 export interface WordCardState {
     text: string;
@@ -40,6 +41,7 @@ const W = 320;
 const GAP = 10;
 
 export default function WordCard({ card, level, onLevel, lists, saved, onSave, onCreateList, onRemove, onClose, bookLang }: Props) {
+    const t = useT();
     const ref = useRef<HTMLDivElement>(null);
     const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
     const [menu, setMenu] = useState(false);
@@ -75,13 +77,13 @@ export default function WordCard({ card, level, onLevel, lists, saved, onSave, o
             style={{ width: W, left: pos?.left ?? -9999, top: pos?.top ?? -9999 }}
             onMouseUp={e => e.stopPropagation()}
             role="dialog"
-            aria-label="Translation"
+            aria-label={t('card.translation')}
         >
             <div className="p-4 pb-3">
                 <div className="flex items-start gap-2">
                     <p className="serif text-[19px] font-semibold leading-snug flex-1 min-w-0 break-words">{card.text}</p>
                     <SpeakButton text={card.text} langs={[card.detectedLanguage, bookLang]} context={card.context} className="-mt-1 shrink-0" />
-                    <button className="icon-btn -mr-2 -mt-1 shrink-0" onClick={onClose} aria-label="Close">
+                    <button className="icon-btn -mr-2 -mt-1 shrink-0" onClick={onClose} aria-label={t('common.close')}>
                         <X size={15} />
                     </button>
                 </div>
@@ -89,11 +91,11 @@ export default function WordCard({ card, level, onLevel, lists, saved, onSave, o
                 <div className="mt-1.5 min-h-[22px]">
                     {card.loading ? (
                         <span className="flex items-center gap-2 muted text-[13.5px]">
-                            <Loader2 size={13} className="animate-spin" /> Translating…
+                            <Loader2 size={13} className="animate-spin" /> {t('card.translating')}
                         </span>
                     ) : card.failed ? (
                         <span className="text-[13.5px] block" style={{ color: 'var(--danger)' }}>
-                            Translation failed. Select the text again to retry.
+                            {t('card.failed')}
                             {card.error && <span className="block text-[12px] mt-1 break-words" style={{ color: 'var(--text-2)' }}>{card.error}</span>}
                         </span>
                     ) : (
@@ -103,18 +105,18 @@ export default function WordCard({ card, level, onLevel, lists, saved, onSave, o
                 {card.savedAs && !saved && (
                     <p className="text-[12.5px] mt-1.5 flex items-center gap-1.5" style={{ color: 'var(--text-2)' }}>
                         <span className="w-2 h-2 rounded-full shrink-0" style={{ background: LEVELS[card.savedAs.level]?.color }} />
-                        <span>A form of <span className="serif font-semibold">{card.savedAs.word}</span>, which you saved ({LEVELS[card.savedAs.level]?.label ?? 'New'})</span>
+                        <span>{t.nodes('card.formOf', { word: <span className="serif font-semibold">{card.savedAs.word}</span>, level: t(levelKey(LEVELS[card.savedAs.level] ? card.savedAs.level : 1)) })}</span>
                     </p>
                 )}
                 {card.source && !card.loading && !card.failed && (
-                    <p className="text-[11px] faint mt-1.5">via {card.source}</p>
+                    <p className="text-[11px] faint mt-1.5">{t('card.via', { source: card.source })}</p>
                 )}
                 {!card.loading && <DictionaryPanel text={card.text} lang={wordLang(card.text, card.context, card.detectedLanguage, bookLang)} />}
             </div>
 
             <div className="px-4 py-3 border-t" style={{ borderColor: 'var(--border)' }}>
                 <div className="flex items-center justify-between mb-2">
-                    <span className="label">How well do you know it?</span>
+                    <span className="label">{t('card.howWell')}</span>
                 </div>
                 <div className="grid grid-cols-5 gap-1">
                     {[1, 2, 3, 4, 5].map(l => {
@@ -129,10 +131,10 @@ export default function WordCard({ card, level, onLevel, lists, saved, onSave, o
                                     color: active ? 'var(--text)' : 'var(--text-3)',
                                     boxShadow: active ? `inset 0 0 0 1px var(--border-strong)` : 'none',
                                 }}
-                                title={LEVELS[l].label}
+                                title={t(levelKey(l))}
                             >
                                 <span className="w-4 h-[3px] rounded-full" style={{ background: LEVELS[l].color, opacity: active ? 1 : 0.55 }} />
-                                {LEVELS[l].label}
+                                {t(levelKey(l))}
                             </button>
                         );
                     })}
@@ -143,12 +145,12 @@ export default function WordCard({ card, level, onLevel, lists, saved, onSave, o
                 <div className="flex items-center gap-2">
                     <button className="btn btn-primary flex-1" disabled={!canSave} onClick={() => setMenu(m => !m)}>
                         {saved ? <Check size={14} /> : <Plus size={14} />}
-                        {saved ? 'Save to another list' : 'Save to list'}
+                        {saved ? t('card.saveAnother') : t('card.save')}
                         <ChevronDown size={14} className={`opacity-70 -mr-1 transition-transform ${menu ? 'rotate-180' : ''}`} />
                     </button>
                     {saved && (
-                        <button className="btn btn-danger" onClick={onRemove} title="Delete this word from all lists">
-                            Remove
+                        <button className="btn btn-danger" onClick={onRemove} title={t('card.removeTitle')}>
+                            {t('card.remove')}
                         </button>
                     )}
                 </div>
@@ -156,7 +158,7 @@ export default function WordCard({ card, level, onLevel, lists, saved, onSave, o
                 {menu && (
                     <div className="mt-2 p-1 rounded-md border anim-in" style={{ borderColor: 'var(--border)' }}>
                         <div className="max-h-44 overflow-auto">
-                            {lists.length === 0 && <p className="text-[12.5px] faint px-2 py-2">No lists yet. Create one below.</p>}
+                            {lists.length === 0 && <p className="text-[12.5px] faint px-2 py-2">{t('card.noLists')}</p>}
                             {lists.map(list => (
                                 <button key={list.id} className="menu-item" onClick={() => { onSave(list.id); setMenu(false); }}>
                                     <span className="dot" style={{ background: list.color || DEFAULT_LIST_COLOR }} />
@@ -167,12 +169,12 @@ export default function WordCard({ card, level, onLevel, lists, saved, onSave, o
                         <div className="flex gap-1 p-1 mt-1 border-t" style={{ borderColor: 'var(--border)' }}>
                             <input
                                 className="field h-[30px]"
-                                placeholder="New list…"
+                                placeholder={t('card.newList')}
                                 value={newName}
                                 onChange={e => setNewName(e.target.value)}
                                 onKeyDown={e => e.key === 'Enter' && createList()}
                             />
-                            <button className="btn btn-outline h-[30px] px-2.5" disabled={!newName.trim()} onClick={createList} aria-label="Create list">
+                            <button className="btn btn-outline h-[30px] px-2.5" disabled={!newName.trim()} onClick={createList} aria-label={t('card.createList')}>
                                 <Plus size={14} />
                             </button>
                         </div>

@@ -1,4 +1,5 @@
 import type { TranslationResult } from '../types';
+import { t } from '../i18n';
 
 export async function translateText(
     text: string,
@@ -17,7 +18,7 @@ export async function translateText(
 /** "Error invoking remote method 'translate-text': Error: X" → "X" */
 export function translationErrorMessage(error: unknown): string {
     const msg = String((error as Error)?.message ?? error ?? '');
-    return msg.replace(/^Error invoking remote method '[^']+':\s*/, '').replace(/^(Error|TranslationError):\s*/, '').trim() || 'Translation failed.';
+    return msg.replace(/^Error invoking remote method '[^']+':\s*/, '').replace(/^(Error|TranslationError):\s*/, '').trim() || t('card.failedShort');
 }
 
 // Available languages for translation target
