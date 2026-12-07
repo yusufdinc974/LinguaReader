@@ -35,7 +35,15 @@
     "opened": "Opened {when}",
     "resume": "Resume",
     "open": "Open",
-    "recent": "Recent"
+    "recent": "Recent",
+    "bookMenu": "More options",
+    "remove": "Remove from Library",
+    "removeTitle": "Remove from Library?",
+    "removeMessage": "“{name}” will be removed from your Library, along with its reading position. The file stays on your computer, and your saved words stay.",
+    "removeConfirm": "Remove",
+    "dropTitle": "Drop to open",
+    "dropHint": "PDF, EPUB, CBZ or image",
+    "dropUnsupported": "LinguaReader can't open “{name}”. Drop a PDF, EPUB, CBZ or image file."
   },
   "common": {
     "close": "Close",

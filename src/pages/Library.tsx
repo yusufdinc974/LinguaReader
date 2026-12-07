@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type MouseEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { FolderOpen, FileText, ArrowRight } from 'lucide-react';
+import { FolderOpen, FileText, ArrowRight, MoreHorizontal, Trash2 } from 'lucide-react';
+import { ConfirmDialog } from '../components/Dialog';
 import { useStore } from '../store/useStore';
 import { displayName, getThumbnail } from '../lib/document';
 import { useT, type Translator } from '../i18n';
@@ -28,6 +29,32 @@ function progressLabel(t: Translator, pdf: { name?: string; last_page?: number |
     // EPUBs are read a chapter at a time
     const vars = { n: pdf.last_page ?? 1, total: pdf.page_count };
     return /\.epub$/i.test(pdf.name ?? '') ? t('library.chapterOf', vars) : t('library.pageOf', vars);
+}
+
+/** The "⋯" button on a Library card and its menu (also opened by right-clicking the card). */
+function CardMenu({ open, onToggle, onRemove, className }: { open: boolean; onToggle: () => void; onRemove: () => void; className: string }) {
+    const t = useT();
+    return (
+        <div className={`absolute z-10 ${className}`} data-popover>
+            <button
+                className={`icon-btn w-7 h-7 rounded-md transition-opacity ${open ? '' : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100'}`}
+                style={{ background: 'var(--surface)', boxShadow: 'var(--shadow-sm)' }}
+                onClick={onToggle}
+                title={t('library.bookMenu')}
+                aria-label={t('library.bookMenu')}
+                aria-expanded={open}
+            >
+                <MoreHorizontal size={15} />
+            </button>
+            {open && (
+                <div className="popover absolute right-0 top-full mt-1.5 w-52 p-1 anim-in">
+                    <button className="menu-item flex items-center gap-2" style={{ color: 'var(--danger)' }} onClick={onRemove}>
+                        <Trash2 size={14} /> {t('library.remove')}
+                    </button>
+                </div>
+            )}
+        </div>
+    );
 }
 
 function Cover({ path, name }: { path: string; name: string }) {
@@ -65,6 +92,9 @@ export default function Library({ dueCount }: { dueCount: number }) {
     const [recent, setRecent] = useState<RecentPdf[] | null>(null);
     const [wordTotal, setWordTotal] = useState<number | null>(null);
     const [error, setError] = useState<string | null>(null);
+    const [menuFor, setMenuFor] = useState<string | null>(null);
+    const [removing, setRemoving] = useState<RecentPdf | null>(null);
+    const currentPdf = useStore(s => s.currentPdf);
 
     useEffect(() => {
         window.electronAPI.getRecentPdfs().then(setRecent).catch(() => setRecent([]));
@@ -91,10 +121,37 @@ export default function Library({ dueCount }: { dueCount: number }) {
         navigate('/reader');
     };
 
+    const askRemove = (pdf: RecentPdf) => {
+        setMenuFor(null);
+        setRemoving(pdf);
+    };
+
+    const remove = async (pdf: RecentPdf) => {
+        await window.electronAPI.removeRecentPdf(pdf.path);
+        setRecent(r => (r ?? []).filter(p => p.path !== pdf.path));
+        // Older books the list had no room for move up
+        window.electronAPI.getRecentPdfs().then(setRecent).catch(() => { });
+        // Don't offer it in the Reader any more either
+        if (currentPdf?.path === pdf.path) setCurrentPdf(null);
+    };
+
+    const menuProps = (pdf: RecentPdf) => ({
+        open: menuFor === pdf.path,
+        onToggle: () => setMenuFor(m => (m === pdf.path ? null : pdf.path)),
+        onRemove: () => askRemove(pdf),
+    });
+
+    const onContextMenu = (pdf: RecentPdf) => (e: MouseEvent) => {
+        e.preventDefault();
+        setMenuFor(pdf.path);
+    };
+
     const [latest, ...rest] = recent ?? [];
 
     return (
-        <div className="h-full overflow-auto">
+        <div className="h-full overflow-auto" onMouseDown={e => {
+            if (!(e.target as HTMLElement).closest('[data-popover]')) setMenuFor(null);
+        }}>
             <div className="max-w-[1080px] mx-auto px-10 pt-10 pb-16">
                 <header className="flex items-end justify-between gap-6 mb-8">
                     <div>
@@ -152,6 +209,7 @@ export default function Library({ dueCount }: { dueCount: number }) {
                         {latest && (
                             <section className="mb-12">
                                 <h2 className="label mb-3">{t('library.continueReading')}</h2>
+                                <div className="group relative" onContextMenu={onContextMenu(latest)}>
                                 <button
                                     onClick={() => openRecent(latest)}
                                     className="group w-full flex items-center gap-6 p-4 rounded-xl border text-left transition-colors hover:bg-[var(--surface-2)]"
@@ -175,6 +233,8 @@ export default function Library({ dueCount }: { dueCount: number }) {
                                         {(latest.last_page ?? 1) > 1 ? t('library.resume') : t('library.open')} <ArrowRight size={14} />
                                     </span>
                                 </button>
+                                <CardMenu {...menuProps(latest)} className="top-2 right-2" />
+                                </div>
                             </section>
                         )}
 
@@ -183,11 +243,14 @@ export default function Library({ dueCount }: { dueCount: number }) {
                                 <h2 className="label mb-4">{t('library.recent')}</h2>
                                 <div className="grid gap-x-6 gap-y-8" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))' }}>
                                     {rest.slice(0, 15).map(pdf => (
-                                        <button key={pdf.id} onClick={() => openRecent(pdf)} className="group text-left min-w-0">
-                                            <Cover path={pdf.path} name={pdf.name} />
-                                            <p className="text-[13px] font-medium mt-3 leading-snug line-clamp-2">{displayName(pdf.name)}</p>
-                                            <p className="text-[12px] faint mt-0.5">{progressLabel(t, pdf) ?? relativeDate(t, pdf.last_opened)}</p>
-                                        </button>
+                                        <div key={pdf.id} className="group relative min-w-0" onContextMenu={onContextMenu(pdf)}>
+                                            <button onClick={() => openRecent(pdf)} className="text-left w-full min-w-0">
+                                                <Cover path={pdf.path} name={pdf.name} />
+                                                <p className="text-[13px] font-medium mt-3 leading-snug line-clamp-2">{displayName(pdf.name)}</p>
+                                                <p className="text-[12px] faint mt-0.5">{progressLabel(t, pdf) ?? relativeDate(t, pdf.last_opened)}</p>
+                                            </button>
+                                            <CardMenu {...menuProps(pdf)} className="top-1.5 right-1.5" />
+                                        </div>
                                     ))}
                                 </div>
                             </section>
@@ -195,6 +258,15 @@ export default function Library({ dueCount }: { dueCount: number }) {
                     </>
                 )}
             </div>
+            {removing && (
+                <ConfirmDialog
+                    title={t('library.removeTitle')}
+                    message={t('library.removeMessage', { name: displayName(removing.name) })}
+                    confirmLabel={t('library.removeConfirm')}
+                    onConfirm={() => remove(removing)}
+                    onClose={() => setRemoving(null)}
+                />
+            )}
         </div>
     );
 }

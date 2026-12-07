@@ -328,6 +328,9 @@ function createWindow(): void {
             navigateOnDragDrop: false,
         },
         titleBarStyle: 'hiddenInset',
+        // macOS: a fixed spot for the window buttons, centred on the 48 px top bars.
+        // The sidebar and the top bars leave room for them (html[data-platform="darwin"]).
+        ...(process.platform === 'darwin' ? { trafficLightPosition: { x: 14, y: 18 } } : {}),
         backgroundColor: '#0f172a',
         show: false,
         autoHideMenuBar: true,
@@ -357,8 +360,31 @@ function createWindow(): void {
 // IPC Handlers
 function setupIpcHandlers(): void {
     // File dialog: PDFs, EPUBs, images and comic archives
+    // Start the open dialog in the folder of the last file opened (kept between launches)
+    const lastFolder = () => {
+        const v = (db?.prepare("SELECT value FROM user_settings WHERE key = 'last_open_folder'").get() as { value: string } | undefined)?.value;
+        try {
+            return v && fs.statSync(v).isDirectory() ? v : undefined;
+        } catch {
+            return undefined;
+        }
+    };
+    const rememberFolder = (filePath: string) => {
+        db?.prepare("INSERT OR REPLACE INTO user_settings (key, value) VALUES ('last_open_folder', ?)").run(path.dirname(filePath));
+    };
+    const readBook = (filePath: string) => {
+        fileGrants.grant(filePath);
+        rememberFolder(filePath);
+        return {
+            name: path.basename(filePath),
+            path: filePath,
+            data: fs.readFileSync(filePath).toString('base64'),
+        };
+    };
+
     ipcMain.handle('open-pdf-dialog', async () => {
         const result = await dialog.showOpenDialog({
+            defaultPath: lastFolder(),
             properties: ['openFile'],
             filters: [
                 { name: 'Books, comics and images', extensions: ['pdf', 'epub', 'cbz', 'zip', 'png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'avif'] },
@@ -370,16 +396,21 @@ function setupIpcHandlers(): void {
         });
 
         if (!result.canceled && result.filePaths.length > 0) {
-            const filePath = result.filePaths[0];
-            fileGrants.grant(filePath);
-            const fileBuffer = fs.readFileSync(filePath);
-            return {
-                name: path.basename(filePath),
-                path: filePath,
-                data: fileBuffer.toString('base64'),
-            };
+            return readBook(result.filePaths[0]);
         }
         return null;
+    });
+
+    // A file dragged onto the window. The path comes from the preload
+    // (webUtils.getPathForFile), so it is a file the user actually dropped.
+    ipcMain.handle('open-dropped-file', (_, filePath: unknown) => {
+        if (!FileGrants.isOpenable(filePath)) return { error: 'unsupported' };
+        try {
+            if (!fs.statSync(filePath).isFile()) return { error: 'unsupported' };
+            return readBook(filePath);
+        } catch {
+            return { error: 'unreadable' };
+        }
     });
 
     // Word Lists
@@ -659,6 +690,13 @@ function setupIpcHandlers(): void {
     // Recent PDFs
     ipcMain.handle('get-recent-pdfs', () => {
         return db?.prepare('SELECT * FROM recent_pdfs ORDER BY last_opened DESC LIMIT 10').all() || [];
+    });
+
+    // Takes a book out of the Library. The file on disk and the saved words stay.
+    ipcMain.handle('remove-recent-pdf', (_, pdfPath: unknown) => {
+        if (typeof pdfPath !== 'string') return false;
+        db?.prepare('DELETE FROM recent_pdfs WHERE path = ?').run(pdfPath);
+        return true;
     });
 
     ipcMain.handle('add-recent-pdf', (_, name: string, pdfPath: string) => {

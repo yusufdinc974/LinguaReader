@@ -202,7 +202,7 @@ export default function Review() {
 
     return (
         <div className="h-full flex flex-col" style={{ background: 'var(--bg)' }}>
-            <header className="h-14 shrink-0 flex items-center gap-4 px-5 drag-region">
+            <header className="h-14 shrink-0 flex items-center gap-4 px-5 drag-region mac-traffic-inset">
                 <button className="icon-btn no-drag" onClick={exit} aria-label={t('review.end')} title={t('review.endTitle')}>
                     <X size={18} />
                 </button>

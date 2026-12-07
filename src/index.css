@@ -447,6 +447,18 @@ textarea {
   pointer-events: none;
 }
 
+/* macOS: room for the window buttons (traffic lights) placed at x 14, y 18.
+   They are wider than the 60 px sidebar, so content right of it moves over a little. */
+html[data-platform="darwin"] .mac-sidebar-top {
+  padding-top: 44px;
+}
+html[data-platform="darwin"] .mac-traffic-inset {
+  padding-left: 84px;
+}
+html[data-platform="darwin"] .mac-traffic-edge {
+  padding-left: 28px;
+}
+
 /* Electron drag regions */
 .drag-region {
   -webkit-app-region: drag;

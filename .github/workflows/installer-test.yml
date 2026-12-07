@@ -61,6 +61,9 @@ jobs:
       - name: Read an EPUB in the installed app
         run: node test/e2e/epub-smoke.mjs "$env:APP_EXE" e2e-out
 
+      - name: Remove a book and drop a file in the installed app
+        run: node test/e2e/library-smoke.mjs "$env:APP_EXE" e2e-out
+
       - name: Uninstall
         if: always() && env.APP_EXE != ''
         shell: pwsh
@@ -129,6 +132,9 @@ jobs:
 
       - name: Read an EPUB in the installed app
         run: node test/e2e/epub-smoke.mjs "$APP_EXE" e2e-out
+
+      - name: Remove a book and drop a file in the installed app
+        run: node test/e2e/library-smoke.mjs "$APP_EXE" e2e-out
 
       - name: Upload screenshots
         if: always()

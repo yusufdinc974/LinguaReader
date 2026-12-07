@@ -39,6 +39,8 @@ interface Window {
             path: string;
             data: string;
         } | null>;
+        openDroppedFile: (file: File) => Promise<{ name: string; path: string; data: string } | { error: 'unsupported' | 'unreadable' }>;
+        platform: string;
 
         // Text recognition (OCR)
         ocrAvailable: () => Promise<boolean>;
@@ -160,6 +162,7 @@ interface Window {
         // Recent PDFs
         getRecentPdfs: () => Promise<RecentPdf[]>;
         addRecentPdf: (name: string, path: string) => Promise<boolean>;
+        removeRecentPdf: (path: string) => Promise<boolean>;
         openPdfByPath: (path: string) => Promise<{
             name: string;
             path: string;

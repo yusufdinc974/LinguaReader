@@ -477,7 +477,7 @@ export default function Reader() {
             if (!t.closest('[data-popover]')) { setFilterOpen(false); setLangOpen(false); setOcrOpen(false); setTocOpen(false); }
         }}>
             <header
-                className="h-12 shrink-0 flex items-center gap-1 px-3 border-b drag-region"
+                className={`h-12 shrink-0 flex items-center gap-1 px-3 border-b drag-region ${focus ? 'mac-traffic-inset' : 'mac-traffic-edge'}`}
                 style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}
             >
                 {focus && (

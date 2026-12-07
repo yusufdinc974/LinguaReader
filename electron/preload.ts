@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer } from 'electron';
+import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import type { OcrPage, ScriptId } from './ocr/types';
 import type { CatalogVoice as TtsCatalogVoice } from './tts';
 import type { DictEntry, DictionaryInfo } from './dictionary';
@@ -74,6 +74,15 @@ export interface WordFamiliarity {
 const electronAPI = {
     // PDF
     openPdfDialog: (): Promise<PdfFile | null> => ipcRenderer.invoke('open-pdf-dialog'),
+    /** Opens a file dragged onto the window. Only real dropped files have a path. */
+    openDroppedFile: (file: File): Promise<PdfFile | { error: 'unsupported' | 'unreadable' }> => {
+        let filePath = '';
+        try {
+            filePath = webUtils.getPathForFile(file);
+        } catch { /* not a file from disk */ }
+        return filePath ? ipcRenderer.invoke('open-dropped-file', filePath) : Promise.resolve({ error: 'unsupported' });
+    },
+    platform: process.platform,
 
     // Word Lists
     getWordLists: (): Promise<WordList[]> => ipcRenderer.invoke('get-word-lists'),
@@ -123,6 +132,7 @@ const electronAPI = {
     // Recent PDFs
     getRecentPdfs: (): Promise<RecentPdf[]> => ipcRenderer.invoke('get-recent-pdfs'),
     addRecentPdf: (name: string, path: string): Promise<boolean> => ipcRenderer.invoke('add-recent-pdf', name, path),
+    removeRecentPdf: (path: string): Promise<boolean> => ipcRenderer.invoke('remove-recent-pdf', path),
     openPdfByPath: (path: string): Promise<PdfFile | null> => ipcRenderer.invoke('open-pdf-by-path', path),
     getLastPdfPath: (): Promise<string | undefined> => ipcRenderer.invoke('get-last-pdf-path'),
     getPdfProgress: (path: string): Promise<{ last_page: number | null; page_count: number | null } | null> =>
