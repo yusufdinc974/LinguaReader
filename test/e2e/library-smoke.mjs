@@ -9,7 +9,7 @@
 // it opens and its folder is remembered for the Open dialog, and that an
 // unsupported file shows an error. Drives the app over the Chrome DevTools Protocol.
 
-import { spawn } from 'node:child_process';
+import { spawn, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -108,6 +108,20 @@ try {
     await waitFor(`document.querySelector('main').textContent.includes('Continue reading')`);
     check(/book/i.test(await titles()) && /manga/i.test(await titles()), 'both books are in the Library');
 
+    // macOS: a real screenshot, with the window buttons drawn by the system (#32).
+    // CDP screenshots show only the page, so use screencapture.
+    const nativeShot = async name => {
+        if (process.platform !== 'darwin') return;
+        await sleep(500);
+        try {
+            execFileSync('screencapture', ['-x', path.join(outDir, name)]);
+            console.log('saved', name);
+        } catch (e) {
+            console.log('screencapture failed:', e.message);
+        }
+    };
+    await nativeShot('macos-library-window.png');
+
     // Remove the manga through its "More options" button
     const opened = await evaluate(`(() => {
         const card = [...document.querySelectorAll('main .group.relative')].find(c => /manga/i.test(c.textContent));
@@ -142,6 +156,11 @@ try {
     await waitFor(`location.hash.includes('reader')`);
     await sleep(1500);
     check(await evaluate(`document.querySelector('header')?.textContent.includes('scanned')`), 'a dropped PDF opens in the Reader');
+    await nativeShot('macos-reader-window.png');
+    await evaluate(`document.querySelector('[aria-label="Focus mode"]').click()`);
+    await sleep(400);
+    await nativeShot('macos-focus-window.png');
+    await evaluate(`document.querySelector('[aria-label="Focus mode"]').click()`);
     await shot('library-3-dropped.png');
     check((await evaluate(`window.electronAPI.getRecentPdfs()`)).some(p => p.path === pdf), 'the dropped file is added to the Library');
     // The page can't read this setting, so look in the database
