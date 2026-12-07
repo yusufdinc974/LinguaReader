@@ -147,6 +147,14 @@ Get the latest version from the **[Releases page](https://github.com/yusufdinc97
 | **Linux** (x64) | `LinguaReader-<version>.AppImage` | Runs on most distributions |
 | | `linguareader_<version>_amd64.deb` | Debian, Ubuntu, Mint and others |
 
+On a Mac you can also install with [Homebrew](https://brew.sh):
+
+```bash
+brew install --cask yusufdinc974/tap/linguareader
+```
+
+`brew upgrade` then updates it, and you skip the Gatekeeper steps below: the cask clears the download quarantine flag on LinguaReader.app for you. See the [tap's README](https://github.com/yusufdinc974/homebrew-tap) for what it runs.
+
 <details>
 <summary><b>Windows</b>: "Windows protected your PC"</summary>
 
@@ -190,7 +198,7 @@ The .deb keeps the Chromium sandbox on. Launch LinguaReader from your applicatio
 
 ### Updates
 
-LinguaReader checks for a new version at startup. On **Windows** and **Linux**, one click downloads it and it installs when you quit the app. On **macOS**, the app tells you about the new version and opens the Releases page for you to download it.
+LinguaReader checks for a new version at startup. On **Windows** and **Linux**, one click downloads it and it installs when you quit the app. On **macOS**, the app tells you about the new version and opens the Releases page for you to download it. If you installed with Homebrew, run `brew upgrade` instead.
 
 ## Using LinguaReader
 
