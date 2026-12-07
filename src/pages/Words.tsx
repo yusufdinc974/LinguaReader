@@ -207,7 +207,7 @@ export default function Words() {
         }}>
             {/* ---------- left column ---------- */}
             <aside className="w-[260px] shrink-0 flex flex-col border-r" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
-                <div className="px-5 pt-6 pb-5 border-b mac-traffic-edge" style={{ borderColor: 'var(--border)' }}>
+                <div className="px-5 pt-6 pb-5 border-b" style={{ borderColor: 'var(--border)' }}>
                     <div className="flex items-center justify-between">
                         <h1 className="serif text-[24px] font-semibold leading-none">{t('nav.words')}</h1>
                         <button className="btn btn-ghost h-7 px-2 text-[12.5px] gap-1 -mr-2" onClick={() => setIo(true)} title={t('words.ioTitle')}>
