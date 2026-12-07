@@ -26,7 +26,15 @@
     "opened": "{when}打开",
     "resume": "继续",
     "open": "打开",
-    "recent": "最近"
+    "recent": "最近",
+    "bookMenu": "更多选项",
+    "remove": "从书库中移除",
+    "removeTitle": "从书库中移除？",
+    "removeMessage": "“{name}”及其阅读进度将从书库中移除。文件仍保留在你的电脑上，已保存的单词也会保留。",
+    "removeConfirm": "移除",
+    "dropTitle": "松开即可打开",
+    "dropHint": "PDF、EPUB、CBZ 或图片",
+    "dropUnsupported": "LinguaReader 无法打开“{name}”。请拖入 PDF、EPUB、CBZ 或图片文件。"
   },
   "common": {
     "close": "关闭",

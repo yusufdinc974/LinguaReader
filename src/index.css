@@ -447,6 +447,17 @@ textarea {
   pointer-events: none;
 }
 
+/* macOS: room for the window buttons (traffic lights) placed at x 14, y 18.
+   The three buttons span about 60 px, so the sidebar is wider there and its
+   icon starts below them. Where the sidebar is hidden, top bars move over. */
+html[data-platform="darwin"] .mac-sidebar-top {
+  width: 84px;
+  padding-top: 44px;
+}
+html[data-platform="darwin"] .mac-traffic-inset {
+  padding-left: 84px;
+}
+
 /* Electron drag regions */
 .drag-region {
   -webkit-app-region: drag;

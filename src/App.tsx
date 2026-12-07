@@ -3,6 +3,7 @@ import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import Sidebar from './components/Sidebar';
 import SettingsPanel from './components/SettingsPanel';
 import UpdateNotification from './components/UpdateNotification';
+import FileDrop from './components/FileDrop';
 import Library from './pages/Library';
 import Reader from './pages/Reader';
 import Words from './pages/Words';
@@ -54,6 +55,7 @@ export default function App() {
             </main>
             <SettingsPanel open={settingsOpen} onClose={closeSettings} theme={theme} onThemeChange={setTheme} />
             <UpdateNotification />
+            <FileDrop />
         </div>
     );
 }

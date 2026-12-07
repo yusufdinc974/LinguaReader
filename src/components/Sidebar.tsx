@@ -18,7 +18,7 @@ export default function Sidebar({ onOpenSettings, dueCount }: Props) {
     const t = useT();
     return (
         <nav
-            className="w-[60px] shrink-0 h-full flex flex-col items-center py-3 gap-1 border-r drag-region"
+            className="w-[60px] shrink-0 h-full flex flex-col items-center py-3 gap-1 border-r drag-region mac-sidebar-top"
             style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}
             aria-label={t('nav.main')}
         >
