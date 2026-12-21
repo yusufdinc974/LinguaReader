@@ -60,6 +60,9 @@ jobs:
             exit 1
           fi
           node -e "const c=require('./src-tauri/tauri.conf.json'); if (!c.plugins.updater.pubkey) { console.error('::error::plugins.updater.pubkey is empty in tauri.conf.json'); process.exit(1) }"
+      # The bundle's resources must exist before anything compiles (tauri-build checks them)
+      - name: OCR models and ONNX Runtime
+        run: npm run tauri:prep
       - name: Rust tests
         working-directory: src-tauri
         run: cargo test --locked
