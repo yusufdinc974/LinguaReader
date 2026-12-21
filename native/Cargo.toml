@@ -1,0 +1,38 @@
+[package]
+name = "linguareader-native"
+version = "1.4.3"
+description = "LinguaReader with a native Rust interface (no web view)"
+authors = ["Yusuf Dinc"]
+license = "MIT"
+edition = "2021"
+rust-version = "1.85"
+
+[[bin]]
+name = "linguareader"
+path = "src/main.rs"
+
+[dependencies]
+eframe = { version = "0.38.1", default-features = false, features = ["glow", "default_fonts", "wayland", "x11"] }
+pdfium-render = { version = "0.9.8", default-features = false, features = ["pdfium_latest", "thread_safe"] }
+rfd = { version = "0.15", default-features = false, features = ["xdg-portal", "tokio"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rusqlite = { version = "0.37", features = ["bundled", "functions"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "gzip"] }
+tokio = { version = "1", features = ["time", "sync", "rt"] }
+unicode-normalization = "0.1"
+keyring = { version = "3", features = ["apple-native", "windows-native", "sync-secret-service", "crypto-rust"] }
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+dirs = "6"
+log = "0.4"
+rand = "0.9"
+url = "2"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+image = { version = "0.25.9", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true
