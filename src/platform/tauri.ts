@@ -164,14 +164,14 @@ const api = {
     ttsSpeak: unavailable('Natural voices'),
     onTtsProgress: noop,
 
-    // Offline dictionaries: not ported yet
-    dictStatus: async () => [] as string[],
-    dictAvailable: async () => [],
-    dictInstall: unavailable('Dictionaries'),
-    dictRemove: async () => [] as string[],
-    dictLookup: async () => null,
-    dictForms: async () => [] as [string, string][],
-    onDictProgress: noop,
+    // Offline dictionaries
+    dictStatus: () => call<string[]>('dict_status'),
+    dictAvailable: () => call('dict_available'),
+    dictInstall: (lang: string) => call<string[]>('dict_install', { lang }),
+    dictRemove: (lang: string) => call<string[]>('dict_remove', { lang }),
+    dictLookup: (lang: string, text: string) => call('dict_lookup', { lang, text }),
+    dictForms: (words: { key: string; lang: string }[]) => call<[string, string][]>('dict_forms', { words }),
+    onDictProgress: (callback: (p: { lang: string; got: number; total: number }) => void) => subscribe('dict-progress', callback),
 
     // Phone sync: not ported yet
     startSyncServer: async () => ({ success: false, error: 'Phone sync is not available in this build yet.' }),

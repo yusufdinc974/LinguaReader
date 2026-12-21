@@ -4,6 +4,7 @@
 mod anki;
 mod backup;
 mod commands;
+mod dictionary;
 pub mod db;
 mod secrets;
 pub mod translation;
@@ -20,6 +21,7 @@ pub struct AppState {
     pub http: reqwest::Client,
     /// The Anki deck being imported, between choosing the file and confirming
     pub anki_pending: Mutex<Option<anki::Package>>,
+    pub dicts: dictionary::Dictionaries,
 }
 
 /// Files passed on the command line ("Open with").
@@ -38,7 +40,7 @@ pub fn run() {
             let dir = db::data_dir();
             std::fs::create_dir_all(&dir)?;
             let conn = db::open(&dir.join("linguareader.db"))?;
-            let state = AppState { db: Mutex::new(conn), grants: Mutex::new(HashSet::new()), http: translation::client(), anki_pending: Mutex::new(None) };
+            let state = AppState { db: Mutex::new(conn), grants: Mutex::new(HashSet::new()), http: translation::client(), anki_pending: Mutex::new(None), dicts: Default::default() };
             {
                 let c = state.db.lock().unwrap();
                 // Files the user opened before may be opened again.
@@ -112,6 +114,12 @@ pub fn run() {
             commands::export_list_file,
             commands::anki_open,
             commands::anki_import,
+            dictionary::dict_status,
+            dictionary::dict_available,
+            dictionary::dict_install,
+            dictionary::dict_remove,
+            dictionary::dict_lookup,
+            dictionary::dict_forms,
             commands::get_app_version,
             commands::open_release_page,
         ])
