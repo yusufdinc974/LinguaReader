@@ -82,7 +82,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDY5NjNBRTYxODU3NzQyQjIKUldTeVFuZUZZYTVqYWFpSTB2aTg0MXN3MWlJL25kWkRIRlA1bTJSS0dieEo4dDBlczc4Y2UrdGEK",
       "endpoints": [
         "https://github.com/yusufdinc974/LinguaReader/releases/latest/download/latest.json"
       ],
