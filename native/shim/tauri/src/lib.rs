@@ -35,6 +35,23 @@ pub trait Emitter {
 #[derive(Clone, Copy, Default)]
 pub struct AppHandle;
 
+static VERSION: OnceLock<String> = OnceLock::new();
+
+/// The app's version, for `app.package_info()`.
+pub fn set_version(v: &str) {
+    let _ = VERSION.set(v.to_string());
+}
+
+pub struct PackageInfo {
+    pub version: String,
+}
+
+impl AppHandle {
+    pub fn package_info(&self) -> PackageInfo {
+        PackageInfo { version: VERSION.get().cloned().unwrap_or_default() }
+    }
+}
+
 pub struct PathResolver;
 
 impl PathResolver {
@@ -67,6 +84,12 @@ pub struct State<'a, T: 'static>(pub &'a T);
 impl<T> std::ops::Deref for State<'_, T> {
     type Target = T;
     fn deref(&self) -> &T {
+        self.0
+    }
+}
+
+impl<'a, T> State<'a, T> {
+    pub fn inner(&self) -> &'a T {
         self.0
     }
 }

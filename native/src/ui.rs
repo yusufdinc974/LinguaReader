@@ -170,6 +170,9 @@ pub fn base_fonts() -> FontDefinitions {
         defs.families.get_mut(&FontFamily::Proportional).unwrap().push("symbols".into());
         serif_fam.push("symbols".into());
     }
+    // Arrows and shapes that only the monospace font has
+    defs.families.get_mut(&FontFamily::Proportional).unwrap().push("Hack".into());
+    serif_fam.push("Hack".into());
     defs.families.insert(FontFamily::Name("serif".into()), serif_fam);
     defs
 }

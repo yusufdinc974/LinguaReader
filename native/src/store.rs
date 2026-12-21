@@ -38,6 +38,7 @@ pub struct Book {
     pub path: String,
     pub last_page: i64,
     pub page_count: Option<i64>,
+    pub last_opened: String,
 }
 
 pub struct Store {
@@ -69,7 +70,7 @@ impl Store {
         let mut out = Vec::new();
         if let Ok(mut s) = self
             .c()
-            .prepare("SELECT name, path, last_page, page_count FROM recent_pdfs ORDER BY last_opened DESC LIMIT 50")
+            .prepare("SELECT name, path, last_page, page_count, COALESCE(last_opened, '') FROM recent_pdfs ORDER BY last_opened DESC LIMIT 50")
         {
             if let Ok(rows) = s.query_map([], |r| {
                 Ok(Book {
@@ -77,6 +78,7 @@ impl Store {
                     path: r.get(1)?,
                     last_page: r.get::<_, Option<i64>>(2)?.unwrap_or(1),
                     page_count: r.get(3)?,
+                    last_opened: r.get(4)?,
                 })
             }) {
                 out.extend(rows.flatten());
@@ -340,6 +342,17 @@ impl Store {
             if let Ok(rows) = s.query_map([], |r| {
                 Ok((r.get::<_, String>(0)?, r.get::<_, Option<String>>(1)?.unwrap_or_else(|| "#eab308".into())))
             }) {
+                out.extend(rows.flatten());
+            }
+        }
+        out
+    }
+
+    /// Saved words and the language each was saved in, for finding their other forms.
+    pub fn word_langs(&self) -> Vec<(String, String)> {
+        let mut out = Vec::new();
+        if let Ok(mut s) = self.c().prepare("SELECT DISTINCT word_key(word), COALESCE(source_language, '') FROM words") {
+            if let Ok(rows) = s.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))) {
                 out.extend(rows.flatten());
             }
         }

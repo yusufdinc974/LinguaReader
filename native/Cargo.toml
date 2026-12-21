@@ -14,6 +14,11 @@ path = "src/main.rs"
 [dependencies]
 # Stand-in for the few Tauri types the shared src-tauri modules use
 tauri = { path = "shim/tauri" }
+# Monochrome emoji and icon glyphs for the buttons
+egui = { version = "0.38.1", default-features = false, features = ["monochrome_emoji_fonts"] }
+rodio = { version = "0.23", default-features = false, features = ["playback"] }
+tauri-plugin-dialog = { path = "shim/tauri-plugin-dialog" }
+tauri-plugin-opener = { path = "shim/tauri-plugin-opener" }
 regex = "1"
 flate2 = "1"
 sha1 = "0.10"
@@ -53,5 +58,9 @@ opt-level = "s"
 panic = "abort"
 strip = true
 
+[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
+# The system's own voices (Windows OneCore/SAPI, macOS AVSpeechSynthesizer); Linux uses spd-say
+tts = { version = "0.26", default-features = false }
+
 [workspace]
-members = [".", "shim/tauri", "shim/tauri-macros"]
+members = [".", "shim/tauri", "shim/tauri-macros", "shim/tauri-plugin-dialog", "shim/tauri-plugin-opener"]

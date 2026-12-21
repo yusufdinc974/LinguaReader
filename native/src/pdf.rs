@@ -28,6 +28,7 @@ fn pdfium() -> Result<&'static Pdfium, String> {
 
 /// A page's text: one entry per char, with its box as fractions of the page
 /// (x0, y0, x1, y1 from the top left), or None for chars PDFium made up (spaces, line ends).
+#[derive(Clone)]
 pub struct PageText {
     pub chars: Vec<char>,
     pub boxes: Vec<Option<[f32; 4]>>,
@@ -68,6 +69,14 @@ impl Pdf {
         let (w, h) = (bmp.width() as usize, bmp.height() as usize);
         let rgba = bmp.as_rgba_bytes();
         Some(ColorImage::from_rgba_unmultiplied([w, h], &rgba))
+    }
+
+    /// The page as RGBA pixels on white, for text recognition.
+    pub fn render_rgba(&self, i: usize, width_px: u32) -> Option<(Vec<u8>, usize, usize)> {
+        let page = self.page(i)?;
+        let cfg = PdfRenderConfig::new().set_target_width(width_px.clamp(16, 8000) as i32).render_form_data(true);
+        let bmp = page.render_with_config(&cfg).ok()?;
+        Some((bmp.as_rgba_bytes(), bmp.width() as usize, bmp.height() as usize))
     }
 
     pub fn text(&self, i: usize) -> PageText {

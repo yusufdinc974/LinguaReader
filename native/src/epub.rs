@@ -25,8 +25,10 @@ pub struct Book {
     pub title: String,
     pub language: String,
     pub chapters: Vec<String>,
-    /// Chapter titles for the contents menu (first heading, else "Chapter n").
-    pub titles: Vec<String>,
+    /// The book's table of contents: title and chapter.
+    pub toc: Vec<(String, usize)>,
+    /// The cover picture's path in the book, if it says.
+    pub cover: Option<String>,
     zip: zip::ZipArchive<std::fs::File>,
 }
 
@@ -293,6 +295,10 @@ impl Book {
         let opf = read(&mut zip, &opf_path).ok_or("This EPUB has no package file.")?;
         let toks = scan(&opf);
         let mut manifest: HashMap<String, (String, String)> = HashMap::new();
+        let mut nav_path: Option<String> = None;
+        let mut ncx_id: Option<String> = None;
+        let mut cover_id: Option<String> = None;
+        let mut cover: Option<String> = None;
         let mut spine = Vec::new();
         let mut title = String::new();
         let mut language = String::new();
@@ -301,9 +307,19 @@ impl Book {
             match t {
                 Tok::Open(n, a, _) if n == "item" => {
                     if let (Some(id), Some(href)) = (attr(a, "id"), attr(a, "href")) {
-                        manifest.insert(id, (resolve(&opf_path, &href), attr(a, "media-type").unwrap_or_default()));
+                        let full = resolve(&opf_path, &href);
+                        let props = attr(a, "properties").unwrap_or_default();
+                        if props.split_whitespace().any(|p| p == "nav") {
+                            nav_path = Some(full.clone());
+                        }
+                        if props.split_whitespace().any(|p| p == "cover-image") {
+                            cover = Some(full.clone());
+                        }
+                        manifest.insert(id, (full, attr(a, "media-type").unwrap_or_default()));
                     }
                 }
+                Tok::Open(n, a, _) if n == "spine" => ncx_id = attr(a, "toc"),
+                Tok::Open(n, a, _) if n == "meta" && attr(a, "name").as_deref() == Some("cover") => cover_id = attr(a, "content"),
                 Tok::Open(n, a, _) if n == "itemref" => {
                     if let Some(id) = attr(a, "idref") {
                         spine.push(id);
@@ -330,20 +346,94 @@ impl Book {
         if chapters.is_empty() {
             return Err("This EPUB has no chapters.".into());
         }
+        let cover = cover.or_else(|| cover_id.and_then(|id| manifest.get(&id)).map(|m| m.0.clone())).filter(|c| names.contains(c));
+        let ncx_path = ncx_id.and_then(|id| manifest.get(&id)).map(|m| m.0.clone());
         let mut book = Self {
             title: title.trim().to_string(),
             language,
-            titles: Vec::new(),
+            toc: Vec::new(),
+            cover,
             chapters,
             zip,
         };
-        book.titles = (0..book.chapters.len())
-            .map(|i| {
-                let first = book.chapter(i).into_iter().find(|b| matches!(b.kind, Kind::Heading(_))).map(|b| b.text);
-                first.map(|t| t.chars().take(80).collect()).unwrap_or_else(|| format!("{}", i + 1))
-            })
-            .collect();
+        book.toc = book.read_toc(nav_path.as_deref(), ncx_path.as_deref());
         Ok(book)
+    }
+
+    /// Contents from the EPUB 3 nav document, else the EPUB 2 NCX.
+    fn read_toc(&mut self, nav: Option<&str>, ncx: Option<&str>) -> Vec<(String, usize)> {
+        let chapter_of = |chapters: &[String], href: &str| chapters.iter().position(|c| c == href);
+        let mut out = Vec::new();
+        if let Some(src) = nav.and_then(|n| read(&mut self.zip, n).map(|s| (n.to_string(), s))) {
+            let (base, s) = src;
+            let mut in_toc = 0usize;
+            let mut link: Option<(String, String)> = None;
+            for t in scan(&s) {
+                match t {
+                    Tok::Open(n, a, false) if n == "nav" => {
+                        if in_toc > 0 || attr(a, "epub:type").map(|v| v.contains("toc")).unwrap_or(false) || attr(a, "role").as_deref() == Some("doc-toc") {
+                            in_toc += 1;
+                        }
+                    }
+                    Tok::Close(n) if n == "nav" && in_toc > 0 => {
+                        in_toc -= 1;
+                        if in_toc == 0 {
+                            break;
+                        }
+                    }
+                    Tok::Open(n, a, false) if n == "a" && in_toc > 0 => link = attr(a, "href").map(|h| (resolve(&base, &h), String::new())),
+                    Tok::Text(x) => {
+                        if let Some(l) = &mut link {
+                            l.1.push_str(&decode(x));
+                        }
+                    }
+                    Tok::Close(n) if n == "a" => {
+                        if let Some((href, title)) = link.take() {
+                            let title = crate::text::clean_spaces(&title);
+                            if let (Some(i), false) = (chapter_of(&self.chapters, &href), title.is_empty()) {
+                                out.push((title, i));
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+        if out.is_empty() {
+            if let Some((base, s)) = ncx.and_then(|n| read(&mut self.zip, n).map(|s| (n.to_string(), s))) {
+                let mut title = String::new();
+                let mut in_text = false;
+                for t in scan(&s) {
+                    match t {
+                        Tok::Open(n, _, false) if n == "text" => {
+                            in_text = true;
+                            title.clear();
+                        }
+                        Tok::Close(n) if n == "text" => in_text = false,
+                        Tok::Text(x) if in_text => title.push_str(&decode(x)),
+                        Tok::Open(n, a, _) if n == "content" => {
+                            if let Some(i) = attr(a, "src").and_then(|h| chapter_of(&self.chapters, &resolve(&base, &h))) {
+                                let t = crate::text::clean_spaces(&title);
+                                if !t.is_empty() {
+                                    out.push((t, i));
+                                }
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    /// The cover: the one the book names, else the first picture of the first chapter.
+    pub fn cover_image(&mut self, max: u32) -> Option<eframe::egui::ColorImage> {
+        let path = match self.cover.clone() {
+            Some(c) => c,
+            None => self.chapter(0).into_iter().find(|b| b.kind == Kind::Image)?.text,
+        };
+        self.image(&path, max)
     }
 
     pub fn chapter(&mut self, i: usize) -> Vec<Block> {

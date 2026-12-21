@@ -180,3 +180,24 @@ mod tests {
         set("en");
     }
 }
+
+/// `tr!("key")` or `tr!("key", count = n, name = s)`.
+#[macro_export]
+macro_rules! tr {
+    ($k:expr) => {
+        $crate::i18n::t($k)
+    };
+    ($k:expr, $($n:ident = $v:expr),+ $(,)?) => {
+        $crate::i18n::tv($k, &[$((stringify!($n), $crate::i18n::Arg::from($v))),+])
+    };
+}
+
+/// The level's name ("levels.3" → "Learning").
+pub fn level(l: i64) -> String {
+    t(&format!("levels.{}", l.clamp(1, 5)))
+}
+
+/// A space between two sentences, except in Chinese.
+pub fn gap() -> &'static str {
+    if locale() == "zh-CN" { "" } else { " " }
+}

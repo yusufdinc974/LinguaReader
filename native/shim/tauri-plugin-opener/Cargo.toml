@@ -1,0 +1,9 @@
+[package]
+name = "tauri-plugin-opener"
+version = "0.0.0-native-shim"
+edition = "2021"
+publish = false
+description = "Opens links in the default browser for the shared src-tauri code"
+
+[dependencies]
+tauri = { path = "../tauri" }
