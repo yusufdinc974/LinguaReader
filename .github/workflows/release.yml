@@ -1,5 +1,17 @@
 name: Release Build
 
+# Builds the Tauri app on Windows, macOS and Linux when a version tag is pushed,
+# and publishes one GitHub release with:
+# - the installers, under the same names as the Electron releases before them;
+# - latest.json for the in-app updater (signed with TAURI_SIGNING_PRIVATE_KEY);
+# - latest.yml / latest-linux.yml, so the Electron app (1.4.x) offers the new
+#   version and installs it. On Windows the installer then removes the old
+#   Electron copy (src-tauri/windows/hooks.nsh); data stays where it was.
+#
+# Needs the repository secrets TAURI_SIGNING_PRIVATE_KEY and
+# TAURI_SIGNING_PRIVATE_KEY_PASSWORD, and the matching public key in
+# src-tauri/tauri.conf.json (plugins.updater.pubkey).
+
 on:
   push:
     tags:
@@ -9,74 +21,85 @@ permissions:
   contents: write
 
 jobs:
-  release:
-    runs-on: ${{ matrix.os }}
-    
+  build:
     strategy:
+      fail-fast: true
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-
+        include:
+          - os: windows-latest
+            bundles: nsis
+          - os: macos-latest
+            bundles: app,dmg
+          - os: ubuntu-22.04
+            bundles: deb,appimage
+    runs-on: ${{ matrix.os }}
     steps:
-      - name: Check out Git repository
-        uses: actions/checkout@v4
-
-      - name: Install Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: 'npm'
-
-      - name: Install Dependencies
-        run: npm ci
-
-      # Linux Build
-      - name: Build for Linux
-        if: matrix.os == 'ubuntu-latest'
-        run: npm run build:linux -- --publish never
-
-      # Windows Build
-      - name: Build for Windows
-        if: matrix.os == 'windows-latest'
-        run: npm run build:win -- --publish never
-
-      # macOS Build
-      - name: Build for macOS
-        if: matrix.os == 'macos-latest'
-        run: npm run build:mac -- --publish never
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - name: Linux libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libayatana-appindicator3-dev libdbus-1-dev patchelf
+      - run: npm ci --ignore-scripts
+      - name: Check the updater key
+        if: runner.os != 'macOS'
+        shell: bash
         env:
-          # No Developer ID certificate yet: the app is ad-hoc signed (mac.identity "-")
-          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            echo "::error::The TAURI_SIGNING_PRIVATE_KEY secret is missing, so updates could not be signed."
+            exit 1
+          fi
+          node -e "const c=require('./src-tauri/tauri.conf.json'); if (!c.plugins.updater.pubkey) { console.error('::error::plugins.updater.pubkey is empty in tauri.conf.json'); process.exit(1) }"
+      - name: Rust tests
+        working-directory: src-tauri
+        run: cargo test --locked
+      - name: Build
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            npx tauri build --bundles ${{ matrix.bundles }}
+          else
+            npx tauri build --bundles ${{ matrix.bundles }} --config '{"bundle":{"createUpdaterArtifacts":true}}'
+          fi
+      - name: Collect
+        shell: bash
+        run: |
+          mkdir -p out
+          find src-tauri/target/release/bundle \( -name '*-setup.exe' -o -name '*-setup.exe.sig' -o -name '*.AppImage' -o -name '*.AppImage.sig' -o -name '*.deb' -o -name '*.deb.sig' -o -name '*.dmg' \) -exec cp {} out/ \;
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ runner.os }}
+          path: out/*
+          if-no-files-found: error
 
-      - name: Release Linux
-        uses: softprops/action-gh-release@v2
-        if: startsWith(github.ref, 'refs/tags/') && matrix.os == 'ubuntu-latest'
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: assets
+          merge-multiple: true
+      - name: Release names and update manifests
+        run: node scripts/release-manifests.mjs assets ${{ github.ref_name }} .github/release-notes/${{ github.ref_name }}.md
+      - uses: softprops/action-gh-release@v2
         with:
           body_path: .github/release-notes/${{ github.ref_name }}.md
           fail_on_unmatched_files: true
           files: |
-            release/*.AppImage
-            release/*.deb
-            release/latest*.yml
-
-      - name: Release Windows
-        uses: softprops/action-gh-release@v2
-        if: startsWith(github.ref, 'refs/tags/') && matrix.os == 'windows-latest'
-        with:
-          body_path: .github/release-notes/${{ github.ref_name }}.md
-          fail_on_unmatched_files: true
-          files: |
-            release/*.exe
-            release/latest*.yml
-            release/*.blockmap
-
-      - name: Release macOS
-        uses: softprops/action-gh-release@v2
-        if: startsWith(github.ref, 'refs/tags/') && matrix.os == 'macos-latest'
-        with:
-          body_path: .github/release-notes/${{ github.ref_name }}.md
-          fail_on_unmatched_files: true
-          files: |
-            release/*.dmg
-            release/*.zip
-            release/latest*.yml
-            release/*.blockmap
+            assets/*

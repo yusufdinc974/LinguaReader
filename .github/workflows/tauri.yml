@@ -1,6 +1,6 @@
-# Builds the Tauri (Rust) version of the app on Windows, macOS and Linux and
-# keeps the results as workflow artifacts for testing. Releases still come from
-# the Electron build (release.yml) until the Tauri port has every feature.
+# Builds the Tauri (Rust) app on Windows, macOS and Linux for every change and
+# keeps the results as workflow artifacts for testing. Tagged releases are
+# built by release.yml.
 name: Tauri build
 
 on:

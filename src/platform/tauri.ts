@@ -62,7 +62,6 @@ void getCurrentWebview().onDragDropEvent(({ payload }) => {
     }
 });
 
-const noop = () => () => { };
 
 /** An event from the Rust side; returns the function that stops listening. */
 function subscribe<T>(event: string, callback: (payload: T) => void) {
@@ -193,13 +192,13 @@ const api = {
     onSyncStatus: (callback: (s: { status: 'uploading' | 'downloading' | 'completed' | 'error' | 'stopped'; message: string }) => void) => subscribe('sync-status', callback),
     onDataUpdated: (callback: () => void) => subscribe('data-updated', callback),
 
-    // Updates: the Tauri updater comes later; the release page always works
-    checkForUpdates: async () => ({ hasUpdate: false }),
-    downloadUpdate: async () => false,
-    installUpdate: async () => { },
+    // Updates: signed Tauri updater on Windows and Linux, a GitHub check on macOS
+    checkForUpdates: () => call<{ hasUpdate: boolean; version?: string; downloadUrl?: string; releaseDate?: string; error?: string }>('check_for_updates'),
+    downloadUpdate: () => call<boolean>('download_update'),
+    installUpdate: () => call<void>('install_update'),
     openReleasePage: () => call<void>('open_release_page'),
     getAppVersion: () => call<string>('get_app_version'),
-    onUpdateStatus: noop,
+    onUpdateStatus: (callback: (s: { status: 'checking' | 'available' | 'not-available' | 'downloading' | 'downloaded' | 'error'; version?: string; percent?: number; message?: string }) => void) => subscribe('update-status', callback),
 };
 
 (window as unknown as { electronAPI: typeof api }).electronAPI = api;

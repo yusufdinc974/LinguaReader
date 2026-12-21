@@ -9,6 +9,7 @@ pub mod ocr;
 pub mod db;
 mod secrets;
 mod sync;
+mod update;
 pub mod translation;
 pub mod tts;
 
@@ -28,6 +29,7 @@ pub struct AppState {
     pub ocr: ocr::service::Ocr,
     pub tts: tts::Tts,
     pub sync: Mutex<Option<sync::Running>>,
+    pub updates: update::Updates,
 }
 
 /// Files passed on the command line ("Open with").
@@ -42,6 +44,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             let dir = db::data_dir();
             std::fs::create_dir_all(&dir)?;
@@ -49,7 +52,8 @@ pub fn run() {
             ocr::service::init_tables(&conn)?;
             ocr::service::start_idle_timer(app.handle().clone());
             tts::start_idle_timer(app.handle().clone());
-            let state = AppState { db: Mutex::new(conn), grants: Mutex::new(HashSet::new()), http: translation::client(), anki_pending: Mutex::new(None), dicts: Default::default(), ocr: Default::default(), tts: Default::default(), sync: Mutex::new(None) };
+            update::start_background_check(app.handle().clone());
+            let state = AppState { db: Mutex::new(conn), grants: Mutex::new(HashSet::new()), http: translation::client(), anki_pending: Mutex::new(None), dicts: Default::default(), ocr: Default::default(), tts: Default::default(), sync: Mutex::new(None), updates: Default::default() };
             {
                 let c = state.db.lock().unwrap();
                 // Files the user opened before may be opened again.
@@ -141,6 +145,9 @@ pub fn run() {
             tts::tts_speak,
             sync::start_sync_server,
             sync::stop_sync_server,
+            update::check_for_updates,
+            update::download_update,
+            update::install_update,
             commands::get_app_version,
             commands::open_release_page,
         ])
@@ -149,6 +156,7 @@ pub fn run() {
         .run(|app, event| {
             if let tauri::RunEvent::Exit = event {
                 tts::shutdown(app);
+                update::install_on_quit(app);
             }
         });
 }
