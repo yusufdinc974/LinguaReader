@@ -108,6 +108,20 @@ export default function PageView({ doc, pageNum, scale, highlighter, ocrMode, oc
         };
     }, [doc, pageNum, scale, visible]);
 
+    // Leaving a page: free what pdf.js keeps for drawing it (operator list,
+    // images) and the canvas pixels. Without this every page turned to stays
+    // in memory until the book is closed.
+    useEffect(() => {
+        const canvas = canvasRef.current;
+        return () => {
+            if (doc.kind === 'pdf') doc.pdf.getPage(pageNum).then(p => p.cleanup()).catch(() => { });
+            if (canvas) {
+                canvas.width = 0;
+                canvas.height = 0;
+            }
+        };
+    }, [doc, pageNum]);
+
     // Does this page need OCR?
     const needOcr = ocrMode !== 'off' && (doc.kind === 'images' || ocrMode === 'always' || (pdfChars !== null && pdfChars < SCANNED_PAGE_CHARS));
 

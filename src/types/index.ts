@@ -2,6 +2,8 @@ export interface PdfFile {
     name: string;
     path: string;
     data: string;
+    /** The file itself, in the Tauri build (Electron sends `data` as base64). */
+    bytes?: Uint8Array;
 }
 
 export interface WordList {

@@ -76,8 +76,9 @@ async function sha256(bytes: Uint8Array) {
     return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
 }
 
-export async function openReaderDoc(file: { name: string; data: string }): Promise<ReaderDoc> {
-    const bytes = base64ToBytes(file.data);
+export async function openReaderDoc(file: { name: string; data: string; bytes?: Uint8Array }): Promise<ReaderDoc> {
+    // The Tauri build passes the bytes; pdf.js may take over the buffer, so use a copy
+    const bytes = file.bytes ? file.bytes.slice() : base64ToBytes(file.data);
     const hash = await sha256(bytes);
     const kind = sniff(bytes) ?? (isImageName(file.name) ? 'image' : 'pdf');
 

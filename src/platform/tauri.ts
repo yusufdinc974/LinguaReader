@@ -1,0 +1,184 @@
+// window.electronAPI for the Tauri build. The screens call the same API in both
+// builds; here each call goes to a Rust command (src-tauri/src/commands.rs).
+// Features not ported to Rust yet answer as "not available", so their settings
+// stay hidden or say so instead of failing.
+
+import { invoke } from '@tauri-apps/api/core';
+import { getCurrentWebview } from '@tauri-apps/api/webview';
+
+type BookFile = { name: string; path: string; data: string; bytes?: Uint8Array };
+
+const platform = /Windows/i.test(navigator.userAgent) ? 'win32' : /Mac/i.test(navigator.userAgent) ? 'darwin' : 'linux';
+
+/** Rust command errors arrive as strings; the screens expect Error objects. */
+async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
+    try {
+        return await invoke<T>(cmd, args);
+    } catch (e) {
+        throw e instanceof Error ? e : new Error(String(e));
+    }
+}
+
+/** Reads a file the user opened. The bytes come over as binary, not base64. */
+async function withBytes(info: { name: string; path: string } | null): Promise<BookFile | null> {
+    if (!info) return null;
+    try {
+        const buf = await invoke<ArrayBuffer>('read_book', { path: info.path });
+        return { ...info, data: '', bytes: new Uint8Array(buf) };
+    } catch {
+        return null;
+    }
+}
+
+// Drag and drop: the window reports dropped files with their paths. The page's
+// drop handler (FileDrop) listens for DOM drag events, so pass them on as such.
+const droppedPaths = new WeakMap<File, string>();
+function fileTransfer(paths: string[]) {
+    const dt = new DataTransfer();
+    for (const p of paths.slice(0, 1)) {
+        const file = new File([], p.split(/[\\/]/).pop() || p);
+        droppedPaths.set(file, p);
+        dt.items.add(file);
+    }
+    return dt;
+}
+function fire(type: string, dataTransfer: DataTransfer) {
+    window.dispatchEvent(new DragEvent(type, { dataTransfer, bubbles: true, cancelable: true }));
+}
+let dragging: DataTransfer | null = null;
+void getCurrentWebview().onDragDropEvent(({ payload }) => {
+    if (payload.type === 'enter') {
+        dragging = fileTransfer(payload.paths);
+        fire('dragenter', dragging);
+    } else if (payload.type === 'over') {
+        if (dragging) fire('dragover', dragging);
+    } else if (payload.type === 'leave') {
+        if (dragging) fire('dragleave', dragging);
+        dragging = null;
+    } else if (payload.type === 'drop') {
+        fire('drop', fileTransfer(payload.paths));
+        dragging = null;
+    }
+});
+
+const noop = () => () => { };
+const unavailable = (what: string) => () => Promise.reject(new Error(`${what} is not available in this build yet.`));
+
+const api = {
+    platform,
+
+    // Files
+    openPdfDialog: async () => withBytes(await call<{ name: string; path: string } | null>('open_pdf_dialog')),
+    openDroppedFile: async (file: File) => {
+        const path = droppedPaths.get(file);
+        if (!path) return { error: 'unsupported' as const };
+        const r = await call<{ name: string; path: string } | { error: 'unsupported' | 'unreadable' }>('open_dropped_file', { path });
+        if ('error' in r) return r;
+        return (await withBytes(r)) ?? { error: 'unreadable' as const };
+    },
+    openPdfByPath: async (path: string) => withBytes(await call<{ name: string; path: string } | null>('open_pdf_by_path', { path })),
+
+    // Word lists
+    getWordLists: () => call('get_word_lists'),
+    createWordList: (name: string, description: string, color?: string) => call<number>('create_word_list', { name, description, color }),
+    deleteWordList: (id: number) => call<boolean>('delete_word_list', { id }),
+    updateWordList: (id: number, name: string, description: string) => call<boolean>('update_word_list', { id, name, description }),
+
+    // Words
+    getWordsInList: (listId: number) => call('get_words_in_list', { listId }),
+    getAllWords: () => call('get_all_words'),
+    addWord: (word: string, translation: string, sourceLang: string, targetLang: string, context: string, pdfName: string) =>
+        call<number>('add_word', { word, translation, sourceLang, targetLang, context, pdfName }),
+    addWordToList: (wordId: number, listId: number) => call<boolean>('add_word_to_list', { wordId, listId }),
+    removeWordFromList: (wordId: number, listId: number) => call<boolean>('remove_word_from_list', { wordId, listId }),
+    moveWordToList: (wordId: number, fromListId: number, toListId: number) => call('move_word_to_list', { wordId, fromListId, toListId }),
+    updateWordMastery: (wordId: number, masteryLevel: number) => call<boolean>('update_word_mastery', { wordId, masteryLevel }),
+    deleteWord: (id: number) => call<boolean>('delete_word', { id }),
+    getWordByLower: (wordLower: string) => call('get_word_by_lower', { wordLower }),
+
+    // Quiz and stats
+    saveQuizResult: (listId: number, score: number, total: number, quizType: string) => call<number>('save_quiz_result', { listId, score, total, quizType }),
+    getQuizResults: (listId?: number) => call('get_quiz_results', { listId }),
+    getStats: () => call('get_stats'),
+
+    // Settings
+    getSetting: async (key: string) => (await call<string | null>('get_setting', { key })) ?? undefined,
+    setSetting: (key: string, value: string) => call<boolean>('set_setting', { key, value }),
+    getDeeplKeyStatus: () => call('get_deepl_key_status'),
+    setDeeplKey: (key: string) => call<boolean>('set_deepl_key', { key }),
+
+    // Translation
+    translateText: (text: string, targetLang?: string, opts?: { noFallback?: boolean }) => call('translate_text', { text, targetLang, opts }),
+    getTranslationSettings: () => call('get_translation_settings'),
+    setTranslationConfig: (config: unknown) => call<boolean>('set_translation_config', { config }),
+    setProviderKey: (provider: string, key: string) => call('set_provider_key', { provider, key }),
+
+    // Library
+    getRecentPdfs: () => call('get_recent_pdfs'),
+    addRecentPdf: (name: string, path: string) => call<boolean>('add_recent_pdf', { name, path }),
+    removeRecentPdf: (path: string) => call<boolean>('remove_recent_pdf', { path }),
+    getLastPdfPath: async () => (await call<string | null>('get_last_pdf_path')) ?? undefined,
+    getPdfProgress: (path: string) => call('get_pdf_progress', { path }),
+    setPdfProgress: (path: string, page: number, pageCount: number) => call<boolean>('set_pdf_progress', { path, page, pageCount }),
+
+    // Review progress
+    getWordFamiliarity: (wordLower: string) => call('get_word_familiarity', { wordLower }),
+    setWordFamiliarity: (wordLower: string, level: number, translation: string, ef?: number) => call<boolean>('set_word_familiarity', { wordLower, level, translation, ef }),
+    updateWordSRS: (wordLower: string, ef: number, interval: number, repetitions: number, nextReviewDate: string, familiarityLevel: number) =>
+        call<boolean>('update_word_srs', { wordLower, ef, interval, repetitions, nextReviewDate, familiarityLevel }),
+    getAllWordFamiliarity: () => call('get_all_word_familiarity'),
+    getWordsDueForReview: () => call('get_words_due_for_review'),
+    getReviewSchedule: () => call('get_review_schedule'),
+    getWordColors: (listIds?: number[]) => call('get_word_colors', { listIds }),
+
+    // Import / export: not ported yet
+    exportData: async () => ({ success: false, error: 'Export is not available in this build yet.' }),
+    importData: async () => ({ success: false, error: 'Import is not available in this build yet.' }),
+    importParsedBackup: async () => ({ success: false, error: 'Import is not available in this build yet.' }),
+    parseImportFile: async () => ({ success: false, error: 'Import is not available in this build yet.' }),
+    importWordsToList: async () => ({ success: false, error: 'Import is not available in this build yet.' }),
+    exportList: async () => ({ success: false, error: 'Export is not available in this build yet.' }),
+    exportListFile: async () => ({ success: false, error: 'Export is not available in this build yet.' }),
+    ankiOpen: async () => ({ success: false, error: 'Anki import is not available in this build yet.' }),
+    ankiImport: async () => ({ success: false, error: 'Anki import is not available in this build yet.' }),
+
+    // Text recognition: not ported yet
+    ocrAvailable: async () => false,
+    ocrGetDoc: async () => null,
+    ocrSetDocScript: async () => false,
+    ocrCached: async () => null,
+    ocrRecognize: unavailable('Text recognition'),
+
+    // Natural voices: not ported yet (system voices still work in the page)
+    ttsStatus: async () => ({ supported: false, engine: false, voices: [] as string[] }),
+    ttsCatalog: async () => [],
+    ttsInstall: unavailable('Natural voices'),
+    ttsRemove: async () => [] as string[],
+    ttsSpeak: unavailable('Natural voices'),
+    onTtsProgress: noop,
+
+    // Offline dictionaries: not ported yet
+    dictStatus: async () => [] as string[],
+    dictAvailable: async () => [],
+    dictInstall: unavailable('Dictionaries'),
+    dictRemove: async () => [] as string[],
+    dictLookup: async () => null,
+    dictForms: async () => [] as [string, string][],
+    onDictProgress: noop,
+
+    // Phone sync: not ported yet
+    startSyncServer: async () => ({ success: false, error: 'Phone sync is not available in this build yet.' }),
+    stopSyncServer: async () => ({ success: true }),
+    onSyncStatus: noop,
+    onDataUpdated: noop,
+
+    // Updates: the Tauri updater comes later; the release page always works
+    checkForUpdates: async () => ({ hasUpdate: false }),
+    downloadUpdate: async () => false,
+    installUpdate: async () => { },
+    openReleasePage: () => call<void>('open_release_page'),
+    getAppVersion: () => call<string>('get_app_version'),
+    onUpdateStatus: noop,
+};
+
+(window as unknown as { electronAPI: typeof api }).electronAPI = api;

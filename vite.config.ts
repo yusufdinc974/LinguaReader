@@ -14,7 +14,8 @@ const CSP = [
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' data: https://fonts.gstatic.com",
     "img-src 'self' data: blob:",
-    "connect-src 'self' data: blob:",
+    // ipc: is how the Tauri build talks to its Rust side (unused in Electron)
+    "connect-src 'self' data: blob: ipc: http://ipc.localhost",
     "media-src 'none'",
     "object-src 'none'",
     "frame-src 'none'",

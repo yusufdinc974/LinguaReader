@@ -38,8 +38,9 @@ interface Window {
             name: string;
             path: string;
             data: string;
+            bytes?: Uint8Array;
         } | null>;
-        openDroppedFile: (file: File) => Promise<{ name: string; path: string; data: string } | { error: 'unsupported' | 'unreadable' }>;
+        openDroppedFile: (file: File) => Promise<{ name: string; path: string; data: string; bytes?: Uint8Array } | { error: 'unsupported' | 'unreadable' }>;
         platform: string;
 
         // Text recognition (OCR)
@@ -167,6 +168,7 @@ interface Window {
             name: string;
             path: string;
             data: string;
+            bytes?: Uint8Array;
         } | null>;
         getLastPdfPath: () => Promise<string | undefined>;
         getPdfProgress: (path: string) => Promise<{ last_page: number | null; page_count: number | null } | null>;
