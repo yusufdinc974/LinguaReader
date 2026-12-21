@@ -13,6 +13,35 @@ pub mod secrets;
 #[rustfmt::skip]
 #[path = "../../src-tauri/src/translation.rs"]
 pub mod translation;
+#[rustfmt::skip]
+#[path = "../../src-tauri/src/backup.rs"]
+pub mod backup;
+#[rustfmt::skip]
+#[path = "../../src-tauri/src/anki.rs"]
+pub mod anki;
+#[rustfmt::skip]
+#[path = "../../src-tauri/src/dictionary.rs"]
+pub mod dictionary;
+#[rustfmt::skip]
+#[path = "../../src-tauri/src/sync.rs"]
+pub mod sync;
+#[rustfmt::skip]
+#[path = "../../src-tauri/src/ocr/mod.rs"]
+pub mod ocr;
+#[rustfmt::skip]
+#[path = "../../src-tauri/src/tts/mod.rs"]
+pub mod tts;
+
+/// The shared modules' state, as in src-tauri/src/lib.rs.
+pub struct AppState {
+    pub db: std::sync::Mutex<rusqlite::Connection>,
+    pub http: reqwest::Client,
+    pub anki_pending: std::sync::Mutex<Option<anki::Package>>,
+    pub dicts: dictionary::Dictionaries,
+    pub ocr: ocr::service::Ocr,
+    pub tts: tts::Tts,
+    pub sync: std::sync::Mutex<Option<sync::Running>>,
+}
 
 mod epub;
 mod net;
@@ -62,9 +91,43 @@ struct App {
     applied_dark: bool,
 }
 
+/// Events from background work (downloads, sync), read by the interface each frame.
+pub fn events() -> &'static std::sync::Mutex<Vec<(String, serde_json::Value)>> {
+    static E: std::sync::OnceLock<std::sync::Mutex<Vec<(String, serde_json::Value)>>> = std::sync::OnceLock::new();
+    E.get_or_init(Default::default)
+}
+
+/// Opens the database and sets up the shared state, as src-tauri/src/lib.rs does.
+fn init_state() -> Result<&'static AppState, String> {
+    let dir = db::data_dir();
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let conn = db::open(&dir.join("linguareader.db")).map_err(|e| e.to_string())?;
+    ocr::service::init_tables(&conn).map_err(|e| e.to_string())?;
+    let state = tauri::manage(AppState {
+        db: std::sync::Mutex::new(conn),
+        http: translation::client(),
+        anki_pending: Default::default(),
+        dicts: Default::default(),
+        ocr: Default::default(),
+        tts: Default::default(),
+        sync: Default::default(),
+    });
+    // Background timers run on the shared async runtime
+    let _guard = tauri::async_runtime::runtime().enter();
+    ocr::service::start_idle_timer(tauri::AppHandle);
+    tts::start_idle_timer(tauri::AppHandle);
+    Ok(state)
+}
+
 impl App {
     fn new(cc: &eframe::CreationContext) -> Result<Self, String> {
-        let store = Store::open()?;
+        let app_state = init_state()?;
+        let ctx2 = cc.egui_ctx.clone();
+        tauri::on_event(move |name, value| {
+            events().lock().unwrap().push((name.to_string(), value));
+            ctx2.request_repaint();
+        });
+        let store = Store::new(app_state);
         let dark = store.setting("theme").as_deref() != Some("light");
         let target = store.setting("native_target_lang").unwrap_or_else(|| "tr".into());
         let zoom = store.setting("native_zoom").and_then(|z| z.parse().ok()).unwrap_or(1.4);
@@ -364,6 +427,7 @@ impl eframe::App for App {
     }
 
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        tts::shutdown(&tauri::AppHandle);
         if let Some(r) = &self.reader {
             self.store.set_setting("native_zoom", &format!("{:.2}", r.zoom()));
         }

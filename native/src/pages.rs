@@ -121,7 +121,7 @@ pub fn words(ui: &mut egui::Ui, p: &Palette, st: &mut WordsState, lists: &[WordL
         .show(ui, |ui| {
             ui.heading("Words");
             ui.add_space(8.0);
-            let total: i64 = store.c.query_row("SELECT COUNT(*) FROM words", [], |r| r.get(0)).unwrap_or(0);
+            let total: i64 = store.c().query_row("SELECT COUNT(*) FROM words", [], |r| r.get(0)).unwrap_or(0);
             if ui.selectable_label(st.list.is_none(), format!("All words  ·  {total}")).clicked() {
                 st.list = None;
             }

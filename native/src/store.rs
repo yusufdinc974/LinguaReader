@@ -41,23 +41,26 @@ pub struct Book {
 }
 
 pub struct Store {
-    pub c: Connection,
+    pub app: &'static crate::AppState,
 }
 
 impl Store {
-    pub fn open() -> Res<Self> {
-        let dir = db::data_dir();
-        std::fs::create_dir_all(&dir).map_err(err)?;
-        let c = db::open(&dir.join("linguareader.db")).map_err(err)?;
-        Ok(Self { c })
+    pub fn new(app: &'static crate::AppState) -> Self {
+        Self { app }
+    }
+
+    /// The database. Hold it only for one statement or transaction: the
+    /// background tasks (sync, dictionaries, voices) use it too.
+    pub fn c(&self) -> std::sync::MutexGuard<'static, Connection> {
+        self.app.db.lock().unwrap_or_else(|e| e.into_inner())
     }
 
     pub fn setting(&self, key: &str) -> Option<String> {
-        db::setting(&self.c, key)
+        db::setting(&self.c(), key)
     }
 
     pub fn set_setting(&self, key: &str, value: &str) {
-        let _ = db::set_setting(&self.c, key, value);
+        let _ = db::set_setting(&self.c(), key, value);
     }
 
     // ---------- library ----------
@@ -65,7 +68,7 @@ impl Store {
     pub fn books(&self) -> Vec<Book> {
         let mut out = Vec::new();
         if let Ok(mut s) = self
-            .c
+            .c()
             .prepare("SELECT name, path, last_page, page_count FROM recent_pdfs ORDER BY last_opened DESC LIMIT 50")
         {
             if let Ok(rows) = s.query_map([], |r| {
@@ -83,7 +86,7 @@ impl Store {
     }
 
     pub fn add_book(&self, name: &str, path: &str) {
-        let _ = self.c.execute(
+        let _ = self.c().execute(
             "INSERT INTO recent_pdfs (name, path, last_opened) VALUES (?, ?, CURRENT_TIMESTAMP)
              ON CONFLICT(path) DO UPDATE SET last_opened = CURRENT_TIMESTAMP, name = excluded.name",
             [name, path],
@@ -91,11 +94,11 @@ impl Store {
     }
 
     pub fn remove_book(&self, path: &str) {
-        let _ = self.c.execute("DELETE FROM recent_pdfs WHERE path = ?", [path]);
+        let _ = self.c().execute("DELETE FROM recent_pdfs WHERE path = ?", [path]);
     }
 
     pub fn progress(&self, path: &str) -> i64 {
-        self.c
+        self.c()
             .query_row("SELECT last_page FROM recent_pdfs WHERE path = ?", [path], |r| r.get::<_, Option<i64>>(0))
             .ok()
             .flatten()
@@ -105,7 +108,7 @@ impl Store {
 
     pub fn set_progress(&self, path: &str, page: i64, page_count: i64) {
         if page >= 1 {
-            let _ = self.c.execute(
+            let _ = self.c().execute(
                 "UPDATE recent_pdfs SET last_page = ?, page_count = ? WHERE path = ?",
                 params![page, page_count, path],
             );
@@ -119,7 +122,7 @@ impl Store {
                    (SELECT COUNT(*) FROM word_list_items i WHERE i.word_list_id = l.id)
                    FROM word_lists l ORDER BY l.created_at DESC";
         let mut out = Vec::new();
-        if let Ok(mut s) = self.c.prepare(sql) {
+        if let Ok(mut s) = self.c().prepare(sql) {
             if let Ok(rows) = s.query_map([], |r| {
                 Ok(WordList {
                     id: r.get(0)?,
@@ -137,32 +140,31 @@ impl Store {
 
     pub fn create_list(&self, name: &str) -> Res<i64> {
         let color = db::LIST_COLORS[rand::random_range(0..db::LIST_COLORS.len())];
-        self.c
-            .execute("INSERT INTO word_lists (name, description, color) VALUES (?, '', ?)", params![name, color])
-            .map_err(err)?;
-        Ok(self.c.last_insert_rowid())
+        let c = self.c();
+        c.execute("INSERT INTO word_lists (name, description, color) VALUES (?, '', ?)", params![name, color]).map_err(err)?;
+        Ok(c.last_insert_rowid())
     }
 
     pub fn rename_list(&self, id: i64, name: &str) {
-        let _ = self.c.execute("UPDATE word_lists SET name = ? WHERE id = ?", params![name, id]);
+        let _ = self.c().execute("UPDATE word_lists SET name = ? WHERE id = ?", params![name, id]);
     }
 
     pub fn delete_list(&self, id: i64) -> Res<()> {
-        let tx = self.c.unchecked_transaction().map_err(err)?;
-        let ids: Vec<i64> = self
-            .c
+        let c = self.c();
+        let tx = c.unchecked_transaction().map_err(err)?;
+        let ids: Vec<i64> = c
             .prepare("SELECT word_id FROM word_list_items WHERE word_list_id = ?")
             .and_then(|mut s| s.query_map([id], |r| r.get(0))?.collect())
             .map_err(err)?;
-        self.c.execute("DELETE FROM word_list_items WHERE word_list_id = ?", [id]).map_err(err)?;
-        db::delete_orphan_words(&self.c, Some(&ids)).map_err(err)?;
-        self.c.execute("DELETE FROM word_lists WHERE id = ?", [id]).map_err(err)?;
+        c.execute("DELETE FROM word_list_items WHERE word_list_id = ?", [id]).map_err(err)?;
+        db::delete_orphan_words(&c, Some(&ids)).map_err(err)?;
+        c.execute("DELETE FROM word_lists WHERE id = ?", [id]).map_err(err)?;
         tx.commit().map_err(err)
     }
 
     fn words_query(&self, sql: &str, p: impl rusqlite::Params) -> Vec<Word> {
         let mut out = Vec::new();
-        if let Ok(mut s) = self.c.prepare(sql) {
+        if let Ok(mut s) = self.c().prepare(sql) {
             if let Ok(rows) = s.query_map(p, |r| {
                 Ok(Word {
                     id: r.get(0)?,
@@ -213,7 +215,7 @@ impl Store {
     ) -> Res<i64> {
         let sentence: String = context.chars().take(1000).collect();
         let existing: Option<(i64, Option<String>)> = self
-            .c
+            .c()
             .query_row(
                 "SELECT id, sentence_context FROM words WHERE word_key(word) = ? LIMIT 1",
                 [db::word_key(word)],
@@ -224,7 +226,7 @@ impl Store {
         let id = match existing {
             Some((id, ctx)) => {
                 if !sentence.is_empty() && ctx.as_deref().unwrap_or("").is_empty() {
-                    self.c
+                    self.c()
                         .execute(
                             "UPDATE words SET sentence_context = ?, pdf_name = COALESCE(NULLIF(pdf_name, ''), ?) WHERE id = ?",
                             params![sentence, book, id],
@@ -234,17 +236,17 @@ impl Store {
                 id
             }
             None => {
-                self.c
-                    .execute(
-                        "INSERT INTO words (word, translation, source_language, target_language, sentence_context, pdf_name) VALUES (?, ?, ?, ?, ?, ?)",
-                        params![word, translation, source_lang, target_lang, sentence, book],
-                    )
-                    .map_err(err)?;
-                self.c.last_insert_rowid()
+                let c = self.c();
+                c.execute(
+                    "INSERT INTO words (word, translation, source_language, target_language, sentence_context, pdf_name) VALUES (?, ?, ?, ?, ?, ?)",
+                    params![word, translation, source_lang, target_lang, sentence, book],
+                )
+                .map_err(err)?;
+                c.last_insert_rowid()
             }
         };
         let _ = self
-            .c
+            .c()
             .execute("INSERT INTO word_list_items (word_id, word_list_id) VALUES (?, ?)", [id, list_id]);
         self.set_familiarity(word, level, Some(translation))?;
         Ok(id)
@@ -253,7 +255,7 @@ impl Store {
     pub fn set_familiarity(&self, word: &str, level: i64, translation: Option<&str>) -> Res<()> {
         let key = db::word_key(word);
         let current: Option<i64> = self
-            .c
+            .c()
             .query_row("SELECT familiarity_level FROM word_familiarity WHERE word_lower = ?", [&key], |r| r.get(0))
             .optional()
             .map_err(err)?;
@@ -271,13 +273,13 @@ impl Store {
         let translation: Option<String> = match translation {
             Some(t) => Some(t.to_string()),
             None => self
-                .c
+                .c()
                 .query_row("SELECT translation FROM word_familiarity WHERE word_lower = ?", [&key], |r| r.get(0))
                 .optional()
                 .map_err(err)?
                 .flatten(),
         };
-        self.c
+        self.c()
             .execute(
                 "INSERT INTO word_familiarity (word_lower, familiarity_level, translation, easiness_factor, interval, repetitions, next_review_date, updated_at)
                  VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
@@ -293,33 +295,32 @@ impl Store {
     }
 
     pub fn word_id(&self, word: &str) -> Option<i64> {
-        self.c
+        self.c()
             .query_row("SELECT id FROM words WHERE word_key(word) = ? LIMIT 1", [db::word_key(word)], |r| r.get(0))
             .ok()
     }
 
     pub fn delete_word(&self, id: i64) -> Res<()> {
         let word: Option<String> = self
-            .c
+            .c()
             .query_row("SELECT word FROM words WHERE id = ?", [id], |r| r.get(0))
             .optional()
             .map_err(err)?;
         if let Some(w) = word {
-            self.c
+            self.c()
                 .execute("DELETE FROM word_familiarity WHERE word_lower = ?", [db::word_key(&w)])
                 .map_err(err)?;
         }
-        self.c.execute("DELETE FROM word_list_items WHERE word_id = ?", [id]).map_err(err)?;
-        self.c.execute("DELETE FROM words WHERE id = ?", [id]).map_err(err)?;
+        self.c().execute("DELETE FROM word_list_items WHERE word_id = ?", [id]).map_err(err)?;
+        self.c().execute("DELETE FROM words WHERE id = ?", [id]).map_err(err)?;
         Ok(())
     }
 
     pub fn remove_from_list(&self, word_id: i64, list_id: i64) -> Res<()> {
-        let tx = self.c.unchecked_transaction().map_err(err)?;
-        self.c
-            .execute("DELETE FROM word_list_items WHERE word_id = ? AND word_list_id = ?", [word_id, list_id])
-            .map_err(err)?;
-        db::delete_orphan_words(&self.c, Some(&[word_id])).map_err(err)?;
+        let c = self.c();
+        let tx = c.unchecked_transaction().map_err(err)?;
+        c.execute("DELETE FROM word_list_items WHERE word_id = ? AND word_list_id = ?", [word_id, list_id]).map_err(err)?;
+        db::delete_orphan_words(&c, Some(&[word_id])).map_err(err)?;
         tx.commit().map_err(err)
     }
 
@@ -335,7 +336,7 @@ impl Store {
             )
         };
         let mut out = Vec::new();
-        if let Ok(mut s) = self.c.prepare(&sql) {
+        if let Ok(mut s) = self.c().prepare(&sql) {
             if let Ok(rows) = s.query_map([], |r| {
                 Ok((r.get::<_, String>(0)?, r.get::<_, Option<String>>(1)?.unwrap_or_else(|| "#eab308".into())))
             }) {
@@ -347,7 +348,7 @@ impl Store {
 
     pub fn levels(&self) -> std::collections::HashMap<String, i64> {
         let mut out = std::collections::HashMap::new();
-        if let Ok(mut s) = self.c.prepare("SELECT word_lower, familiarity_level FROM word_familiarity") {
+        if let Ok(mut s) = self.c().prepare("SELECT word_lower, familiarity_level FROM word_familiarity") {
             if let Ok(rows) = s.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, Option<i64>>(1)?.unwrap_or(1)))) {
                 out.extend(rows.flatten());
             }
@@ -360,7 +361,7 @@ impl Store {
     pub fn due_keys(&self) -> std::collections::HashSet<String> {
         let mut out = std::collections::HashSet::new();
         if let Ok(mut s) = self
-            .c
+            .c()
             .prepare("SELECT word_lower FROM word_familiarity WHERE next_review_date IS NULL OR DATE(next_review_date) <= DATE(?)")
         {
             if let Ok(rows) = s.query_map([db::today()], |r| r.get::<_, String>(0)) {
@@ -371,7 +372,7 @@ impl Store {
     }
 
     pub fn srs_state(&self, word: &str) -> Option<srs::State> {
-        self.c
+        self.c()
             .query_row(
                 "SELECT easiness_factor, interval, repetitions, next_review_date, last_review_date, familiarity_level FROM word_familiarity WHERE word_lower = ?",
                 [db::word_key(word)],
@@ -394,7 +395,7 @@ impl Store {
             return;
         };
         let u = srs::schedule(&state, grade, chrono::Utc::now());
-        let _ = self.c.execute(
+        let _ = self.c().execute(
             "UPDATE word_familiarity SET easiness_factor = ?, interval = ?, repetitions = ?, next_review_date = ?,
                 last_review_date = CURRENT_TIMESTAMP, familiarity_level = ?, updated_at = CURRENT_TIMESTAMP
              WHERE word_lower = ?",
@@ -405,11 +406,11 @@ impl Store {
     // ---------- translation settings ----------
 
     pub fn translation_config(&self) -> translation::Config {
-        match db::setting(&self.c, "translation_config") {
+        match db::setting(&self.c(), "translation_config") {
             Some(raw) => translation::sanitize(&serde_json::from_str(&raw).unwrap_or(Value::Null)),
             None => {
                 let has_deepl = self
-                    .c
+                    .c()
                     .query_row(
                         "SELECT 1 FROM user_settings WHERE key IN ('deepl_api_key', 'deepl_api_key_enc', 'deepl_api_key_keychain')",
                         [],
@@ -424,17 +425,17 @@ impl Store {
     pub fn set_translation_config(&self, config: &translation::Config) {
         let clean = translation::sanitize(&serde_json::to_value(config).unwrap_or(Value::Null));
         if let Ok(s) = serde_json::to_string(&clean) {
-            let _ = db::set_setting(&self.c, "translation_config", &s);
+            let _ = db::set_setting(&self.c(), "translation_config", &s);
         }
     }
 
     pub fn provider_keys(&self) -> Vec<(String, Option<String>)> {
-        secrets::NAMES.iter().map(|(p, n)| (p.to_string(), secrets::get(&self.c, n))).collect()
+        secrets::NAMES.iter().map(|(p, n)| (p.to_string(), secrets::get(&self.c(), n))).collect()
     }
 
     pub fn key_hint(&self, provider: &str) -> Option<String> {
         let name = secrets::name_for(provider)?;
-        let s = secrets::status(&self.c, name);
+        let s = secrets::status(&self.c(), name);
         s["saved"].as_bool().unwrap_or(false).then(|| s["hint"].as_str().unwrap_or("").to_string())
     }
 
@@ -444,6 +445,6 @@ impl Store {
         if !key.is_empty() && (!secrets::plausible_api_key(&key) || (provider == "deepl" && !secrets::plausible_deepl_key(&key))) {
             return Err("That doesn't look like this provider's key.".into());
         }
-        secrets::set(&self.c, name, &key)
+        secrets::set(&self.c(), name, &key)
     }
 }
