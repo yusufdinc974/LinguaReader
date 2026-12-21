@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "The app's own window: core events and window dragging. Files, dialogs and the network go through LinguaReader's own commands.",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

@@ -20,3 +20,4 @@ lerna-debug.log*
 linguareader.db
 squashfs-root/
 resources/ocr/
+*.tsbuildinfo
