@@ -397,8 +397,8 @@ fn pronunciation(ui: &mut egui::Ui, p: &Palette, st: &mut SettingsState) {
     let system = speech::system_voices(Some(&vl));
     let natural: Vec<String> = speech::piper_voices().into_iter().filter(|k| speech::piper_family(k) == vl).collect();
     let pref = speech::voice_pref(&vl);
-    ui.horizontal(|ui| {
-        egui::ComboBox::from_id_salt("voice-lang").selected_text(lang::name(&vl)).width(150.0).show_ui(ui, |ui| {
+    ui.horizontal_wrapped(|ui| {
+        egui::ComboBox::from_id_salt("voice-lang").selected_text(lang::name(&vl)).width(130.0).show_ui(ui, |ui| {
             for c in lang::LEARN {
                 ui.selectable_value(&mut st.voice_lang, c.to_string(), lang::name(c));
             }
@@ -411,7 +411,7 @@ fn pronunciation(ui: &mut egui::Ui, p: &Palette, st: &mut SettingsState) {
         } else {
             system.iter().find(|v| Some(v.id.as_str()) == pref.strip_prefix("system:")).map(|v| v.name.clone()).unwrap_or_else(|| tr!("voices.best"))
         };
-        egui::ComboBox::from_id_salt("voice").selected_text(label).width(200.0).show_ui(ui, |ui| {
+        egui::ComboBox::from_id_salt("voice").selected_text(label).width(180.0).show_ui(ui, |ui| {
             ui.selectable_value(&mut choice, String::new(), tr!("voices.best"));
             for k in &natural {
                 ui.selectable_value(&mut choice, format!("piper:{k}"), tr!("voices.naturalOption", name = speech::voice_label(k)));

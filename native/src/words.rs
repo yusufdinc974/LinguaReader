@@ -331,10 +331,14 @@ pub fn page(ui: &mut egui::Ui, p: &Palette, st: &mut WordsState, lists: &[WordLi
         }
         // Table
         let w_all = ui.available_width();
-        let cols = [w_all * 0.26, w_all * 0.38, w_all * 0.13, w_all * 0.12];
+        let w_cols = (w_all - 84.0).max(200.0);
+        let cols = [w_cols * 0.29, w_cols * 0.43, w_cols * 0.14, w_cols * 0.14];
         ui.horizontal(|ui| {
             for (i, k) in ["words.colWord", "words.colTranslation", "words.colLevel", "words.colNext"].iter().enumerate() {
-                ui.add_sized(vec2(cols[i], 18.0), egui::Label::new(RichText::new(tr!(k).to_uppercase()).size(11.0).color(p.text3)).halign(egui::Align::Min));
+                ui.allocate_ui(vec2(cols[i], 18.0), |ui| {
+                    ui.set_width(cols[i]);
+                    ui.label(RichText::new(tr!(k).to_uppercase()).size(11.0).color(p.text3));
+                });
             }
         });
         ui.separator();
@@ -346,6 +350,7 @@ pub fn page(ui: &mut egui::Ui, p: &Palette, st: &mut WordsState, lists: &[WordLi
                 let row = ui.horizontal(|ui| {
                     ui.set_height(46.0);
                     ui.allocate_ui(vec2(cols[0], 46.0), |ui| {
+                        ui.set_width(cols[0]);
                         ui.vertical(|ui| {
                             ui.horizontal(|ui| {
                                 ui.add(egui::Label::new(RichText::new(&w.word).family(FontFamily::Name("serif".into())).size(16.0).strong()).truncate());
@@ -358,6 +363,7 @@ pub fn page(ui: &mut egui::Ui, p: &Palette, st: &mut WordsState, lists: &[WordLi
                         });
                     });
                     ui.allocate_ui(vec2(cols[1], 46.0), |ui| {
+                        ui.set_width(cols[1]);
                         ui.vertical(|ui| {
                             ui.set_width(cols[1] - 8.0);
                             ui.add(egui::Label::new(&w.translation).truncate());
@@ -368,12 +374,14 @@ pub fn page(ui: &mut egui::Ui, p: &Palette, st: &mut WordsState, lists: &[WordLi
                         });
                     });
                     ui.allocate_ui(vec2(cols[2], 46.0), |ui| {
+                        ui.set_width(cols[2]);
                         ui.horizontal_centered(|ui| {
                             ui::dot(ui, ui::level_color(w.level), 3.5);
                             ui.label(RichText::new(i18n::level(w.level)).size(12.5));
                         });
                     });
                     ui.allocate_ui(vec2(cols[3], 46.0), |ui| {
+                        ui.set_width(cols[3]);
                         ui.horizontal_centered(|ui| {
                             ui.label(RichText::new(next_label(w.next_review_date.as_deref())).size(12.5).color(p.text2));
                         });

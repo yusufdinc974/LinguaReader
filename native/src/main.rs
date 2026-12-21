@@ -368,6 +368,8 @@ impl eframe::App for App {
                 .exact_size(440.0)
                 .frame(egui::Frame::new().fill(p.surface).inner_margin(18.0).stroke(Stroke::new(1.0, p.border)))
                 .show(root, |ui| {
+                    // Claim the whole width, or the panel only reserves what its widgets used.
+                    ui.set_min_width(ui.available_width());
                     out = settings::panel(ui, &p, &mut self.settings, &self.store, &mut dark, &mut ui_lang);
                 });
             self.dark = dark;

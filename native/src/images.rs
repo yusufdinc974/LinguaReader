@@ -72,7 +72,7 @@ impl Images {
             (Src::File(PathBuf::from(path)), vec![crate::ui::file_name(path)])
         } else {
             let f = std::fs::File::open(path).map_err(|e| e.to_string())?;
-            let zip = zip::ZipArchive::new(f).map_err(|_| "This archive could not be read.".to_string())?;
+            let zip = zip::ZipArchive::new(f).map_err(|_| crate::tr!("reader.openFailed"))?;
             let names: Vec<String> = zip
                 .file_names()
                 .filter(|n| is_image(n) && !n.starts_with("__MACOSX/") && !n.split('/').any(|p| p.starts_with('.')))
@@ -82,10 +82,10 @@ impl Images {
         };
         names.sort_by(|a, b| natural_cmp(a, b));
         if names.is_empty() {
-            return Err("This archive has no images.".into());
+            return Err(crate::tr!("reader.openFailed"));
         }
         let mut me = Self { sizes: vec![None; names.len()], names, src, unit: 1.0 };
-        let (w, _) = me.pixel_size(0).ok_or("This image could not be read.")?;
+        let (w, _) = me.pixel_size(0).ok_or_else(|| crate::tr!("reader.openFailed"))?;
         me.unit = PAGE_WIDTH / w.max(1) as f32;
         Ok(me)
     }

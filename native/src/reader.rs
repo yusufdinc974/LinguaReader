@@ -611,12 +611,6 @@ impl Reader {
         let mut action = Action::None;
         let ctx = &root.ctx().clone();
         self.refresh_highlights(store, version);
-        if self.hash.is_none() && bg::take("ocr-hash").is_some() {
-            // finished while another book was open: ask again
-        }
-        if self.hash.is_none() && bg::busy("ocr-hash") {
-            // still working
-        }
         if let Some(r) = bg::take("ocr-install") {
             self.ocr_progress = None;
             match r {
@@ -777,7 +771,7 @@ impl Reader {
                         }
                         // Translate into
                         let tname = lang::name(target);
-                        ui.menu_button(format!("文A {tname}"), |ui| {
+                        ui.menu_button(format!("🌐 {tname}"), |ui| {
                             ui.label(RichText::new(tr!("reader.translateInto")).size(11.5).color(p.text3));
                             egui::ScrollArea::vertical().max_height(360.0).show(ui, |ui| {
                                 for c in lang::TARGETS {
@@ -1374,7 +1368,7 @@ impl Reader {
                     for l in 1..=5 {
                         let on = card.level == l;
                         let c = ui::level_color(l);
-                        let b = egui::Button::new(RichText::new(format!("● {}", i18n::level(l))).size(11.0).color(if on { p.text } else { p.text3 }))
+                        let b = egui::Button::new(RichText::new(format!("   {}", i18n::level(l))).size(11.0).color(if on { p.text } else { p.text3 }))
                             .fill(if on { p.surface2 } else { Color32::TRANSPARENT })
                             .stroke(if on { Stroke::new(1.0, p.border) } else { Stroke::NONE })
                             .min_size(vec2(58.0, 24.0));
