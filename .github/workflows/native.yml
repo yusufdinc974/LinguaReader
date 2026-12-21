@@ -1,0 +1,61 @@
+# Builds the native (egui, no web view) app in native/: runs its tests, and
+# builds the Linux binary and the Windows installer (cross-compiled with
+# MinGW, packed with NSIS). Results are kept as workflow artifacts.
+name: Native build
+
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['native/**', 'src-tauri/src/**', 'src/locales/**', '.github/workflows/native.yml']
+  pull_request:
+    paths: ['native/**', 'src-tauri/src/**', 'src/locales/**', '.github/workflows/native.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-gnu
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: native
+      - name: Libraries and tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libdbus-1-dev libxkbcommon-dev libgl1-mesa-dev mingw-w64 nsis
+      - name: PDFium (from the pypdfium2 wheels on PyPI)
+        run: |
+          mkdir -p pdfium/lin pdfium/win
+          pip download --no-deps --only-binary=:all: pypdfium2==5.15.2 --platform manylinux_2_17_x86_64 -d pdfium/lin
+          pip download --no-deps --only-binary=:all: pypdfium2==5.15.2 --platform win_amd64 -d pdfium/win
+          (cd pdfium/lin && unzip -q *.whl 'pypdfium2_raw/*')
+          (cd pdfium/win && unzip -q *.whl 'pypdfium2_raw/*')
+      - name: Tests
+        working-directory: native
+        run: LD_LIBRARY_PATH=$PWD/../pdfium/lin/pypdfium2_raw cargo test --locked
+      - name: Linux build
+        working-directory: native
+        run: |
+          cargo build --release --locked
+          mkdir -p ../out/linux
+          cp target/release/linguareader ../pdfium/lin/pypdfium2_raw/libpdfium.so ../out/linux/
+      - name: Windows build and installer
+        working-directory: native
+        run: |
+          cargo build --release --locked --target x86_64-pc-windows-gnu
+          version=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
+          makensis -V2 -DVERSION=$version \
+            -DEXE=$PWD/target/x86_64-pc-windows-gnu/release/linguareader.exe \
+            -DPDFIUM=$PWD/../pdfium/win/pypdfium2_raw/pdfium.dll \
+            -DOUT=$PWD/../out/LinguaReader-Native-Setup-$version.exe windows/installer.nsi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linguareader-native
+          if-no-files-found: error
+          path: out/

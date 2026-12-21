@@ -1,7 +1,7 @@
 // The Words page (src/pages/Words.tsx): lists, the review schedule, the words
 // in a list, and the way into reviews and import/export.
 
-use crate::review::{Mode, ReviewConfig};
+use crate::review::ReviewConfig;
 use crate::store::{Store, Word, WordList};
 use crate::ui::{self, Palette};
 use crate::widgets::{self, Answer, Confirm, Toast};

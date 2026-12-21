@@ -1,14 +1,23 @@
 # LinguaReader, native interface (preview)
 
 The same app with its interface drawn natively in Rust ([egui](https://github.com/emilk/egui) over OpenGL),
-with no web view at all, to use far less memory than the Electron and Tauri builds.
+with no web view at all, to use far less memory and disk than the Electron and Tauri builds.
 
-- `src/main.rs`: window, navigation, app state
-- `src/reader.rs`: PDF pages (rendered by PDFium) and EPUB chapters (laid out as text), tap or drag to translate, word card, highlights
-- `src/pages.rs`: Library, Words, Review, Settings
-- `src/epub.rs`, `src/pdf.rs`, `src/text.rs` (saved-word matching, a port of `src/lib/highlight.ts`), `src/srs.rs` (port of `src/lib/srs.ts`)
-- The data layer is the Tauri build's own code (`src-tauri/src/db.rs`, `translation.rs`, `secrets.rs`), compiled in unchanged,
-  so all builds share one database (same folder, same schema).
+All the app's features are here: PDF, EPUB, comics and images (CBZ/ZIP), text recognition for scans and manga
+(optional download), tap or drag to translate with every provider, word card with offline dictionaries, saving to
+lists, highlights, Words page, review (flashcards, multiple choice, reverse), reading aloud (system voices and
+downloadable natural voices), phone sync, Anki/backup/CSV import and export, English and Chinese interface, and
+update checks.
+
+## Layout
+
+- `src/main.rs`: window, navigation, app state; `src/bg.rs`: background jobs
+- `src/library.rs`, `src/reader.rs`, `src/words.rs`, `src/review.rs`, `src/settings.rs`, `src/io.rs`: the pages
+- `src/pdf.rs` (PDFium), `src/epub.rs`, `src/images.rs`, `src/ocrtext.rs`, `src/text.rs` (saved-word matching), `src/srs.rs`
+- `src/speech.rs`, `src/i18n.rs` (reads `src/locales/*.json`), `src/update.rs`, `src/widgets.rs`, `src/ui.rs`
+- The whole backend is the Tauri build's own code (`src-tauri/src`: database, commands, translation, keychain,
+  dictionaries, OCR, natural voices, sync, backup, Anki), compiled in unchanged through a small stand-in for the
+  `tauri` crate in `shim/`. All builds share one database and data folder.
 
 ## Build
 
@@ -17,13 +26,17 @@ cd native
 cargo build --release
 ```
 
-PDF pages need the PDFium library next to the program: `pdfium.dll` (Windows), `libpdfium.so` (Linux) or `libpdfium.dylib` (macOS),
-for example from https://github.com/bblanchon/pdfium-binaries or the `pypdfium2_raw` folder of a pypdfium2 wheel.
+Linux needs `libasound2-dev libdbus-1-dev libxkbcommon-dev libgl1-mesa-dev`.
 
-Windows from Linux: `rustup target add x86_64-pc-windows-gnu`, install mingw-w64, then
-`cargo build --release --target x86_64-pc-windows-gnu`.
+PDF pages need the PDFium library next to the program: `pdfium.dll` (Windows), `libpdfium.so` (Linux) or
+`libpdfium.dylib` (macOS), for example from the `pypdfium2_raw` folder of a pypdfium2 wheel on PyPI.
 
-## Not in this preview yet
+Windows from Linux: `rustup target add x86_64-pc-windows-gnu`, install `mingw-w64` and `nsis`, then
+`cargo build --release --target x86_64-pc-windows-gnu` and `makensis` on `windows/installer.nsi`
+(see `.github/workflows/native.yml`).
 
-OCR for scans and manga, reading aloud, offline dictionaries, phone sync, Anki and backup import/export, interface languages,
-right-to-left and complex-script shaping (Arabic, Hindi, Thai), and auto-update.
+## Known gaps
+
+- Right-to-left and complex-script shaping (Arabic, Hebrew, Hindi, Thai) in EPUB text: egui has no shaping yet.
+  PDF and image pages are pictures, so they look right there.
+- macOS has not been built or tried yet.
