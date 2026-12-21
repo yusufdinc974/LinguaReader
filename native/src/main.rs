@@ -4,10 +4,13 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+#[rustfmt::skip]
 #[path = "../../src-tauri/src/db.rs"]
 pub mod db;
+#[rustfmt::skip]
 #[path = "../../src-tauri/src/secrets.rs"]
 pub mod secrets;
+#[rustfmt::skip]
 #[path = "../../src-tauri/src/translation.rs"]
 pub mod translation;
 
