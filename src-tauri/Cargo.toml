@@ -37,6 +37,7 @@ sha1 = "0.10"
 sha2 = "0.10"
 zip = { version = "2", default-features = false, features = ["deflate"] }
 zstd = "0.13"
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["load-dynamic", "std"] }
 
 [profile.release]
 codegen-units = 1

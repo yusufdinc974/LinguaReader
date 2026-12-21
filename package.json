@@ -17,6 +17,8 @@
     "fetch-ocr-models": "node scripts/fetch-ocr-models.mjs",
     "dev:web": "vite",
     "build:web": "vite build",
+    "tauri:prep": "node scripts/fetch-ocr-models.mjs && node scripts/copy-ort.mjs",
+    "tauri:prep:dev": "node scripts/fetch-ocr-models.mjs --optional && node scripts/copy-ort.mjs --optional",
     "tauri": "tauri",
     "tauri:dev": "tauri dev",
     "tauri:build": "tauri build"

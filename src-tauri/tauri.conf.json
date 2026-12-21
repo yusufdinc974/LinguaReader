@@ -4,9 +4,9 @@
   "version": "../package.json",
   "identifier": "com.linguareader.app",
   "build": {
-    "beforeDevCommand": "npm run dev:web",
+    "beforeDevCommand": "npm run tauri:prep:dev && npm run dev:web",
     "devUrl": "http://localhost:5173",
-    "beforeBuildCommand": "npm run build:web",
+    "beforeBuildCommand": "npm run tauri:prep && npm run build:web",
     "frontendDist": "../dist"
   },
   "app": {
@@ -33,6 +33,10 @@
     "active": true,
     "targets": ["nsis", "deb", "appimage", "dmg", "app"],
     "category": "Education",
+    "resources": {
+      "../resources/ocr/*": "ocr/",
+      "resources/ort/*": "ort/"
+    },
     "shortDescription": "Read in the language you are learning",
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
     "linux": { "deb": { "depends": [] } },

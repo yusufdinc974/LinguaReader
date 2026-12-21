@@ -5,6 +5,7 @@ mod anki;
 mod backup;
 mod commands;
 mod dictionary;
+pub mod ocr;
 pub mod db;
 mod secrets;
 pub mod translation;
@@ -22,6 +23,7 @@ pub struct AppState {
     /// The Anki deck being imported, between choosing the file and confirming
     pub anki_pending: Mutex<Option<anki::Package>>,
     pub dicts: dictionary::Dictionaries,
+    pub ocr: ocr::service::Ocr,
 }
 
 /// Files passed on the command line ("Open with").
@@ -40,7 +42,9 @@ pub fn run() {
             let dir = db::data_dir();
             std::fs::create_dir_all(&dir)?;
             let conn = db::open(&dir.join("linguareader.db"))?;
-            let state = AppState { db: Mutex::new(conn), grants: Mutex::new(HashSet::new()), http: translation::client(), anki_pending: Mutex::new(None), dicts: Default::default() };
+            ocr::service::init_tables(&conn)?;
+            ocr::service::start_idle_timer(app.handle().clone());
+            let state = AppState { db: Mutex::new(conn), grants: Mutex::new(HashSet::new()), http: translation::client(), anki_pending: Mutex::new(None), dicts: Default::default(), ocr: Default::default() };
             {
                 let c = state.db.lock().unwrap();
                 // Files the user opened before may be opened again.
@@ -120,6 +124,11 @@ pub fn run() {
             dictionary::dict_remove,
             dictionary::dict_lookup,
             dictionary::dict_forms,
+            ocr::service::ocr_available,
+            ocr::service::ocr_get_doc,
+            ocr::service::ocr_set_doc_script,
+            ocr::service::ocr_cached,
+            ocr::service::ocr_recognize,
             commands::get_app_version,
             commands::open_release_page,
         ])

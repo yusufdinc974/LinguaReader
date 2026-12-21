@@ -149,12 +149,27 @@ const api = {
     ankiOpen: () => call('anki_open'),
     ankiImport: (opts: unknown) => call('anki_import', { opts }),
 
-    // Text recognition: not ported yet
-    ocrAvailable: async () => false,
-    ocrGetDoc: async () => null,
-    ocrSetDocScript: async () => false,
-    ocrCached: async () => null,
-    ocrRecognize: unavailable('Text recognition'),
+    // Text recognition (runs in Rust with ONNX Runtime)
+    ocrAvailable: () => call('ocr_available'),
+    ocrGetDoc: (hash: string) => call('ocr_get_doc', { hash }),
+    ocrSetDocScript: (hash: string, script: string | null) => call('ocr_set_doc_script', { hash, script }),
+    ocrCached: (hash: string, page: number, script: string) => call('ocr_cached', { hash, page, script }),
+    // The page image goes as a raw body, not JSON: a page is several MB of pixels.
+    ocrRecognize: async (hash: string, page: number, script: string, image: { data: Uint8Array; width: number; height: number }) => {
+        try {
+            return await invoke('ocr_recognize', new Uint8Array(image.data.buffer, image.data.byteOffset, image.data.byteLength), {
+                headers: {
+                    'x-hash': hash,
+                    'x-page': String(page),
+                    'x-script': script,
+                    'x-width': String(image.width),
+                    'x-height': String(image.height),
+                },
+            });
+        } catch (e) {
+            throw e instanceof Error ? e : new Error(String(e));
+        }
+    },
 
     // Natural voices: not ported yet (system voices still work in the page)
     ttsStatus: async () => ({ supported: false, engine: false, voices: [] as string[] }),
