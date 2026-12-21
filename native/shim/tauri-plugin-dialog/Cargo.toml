@@ -1,0 +1,10 @@
+[package]
+name = "tauri-plugin-dialog"
+version = "0.0.0-native-shim"
+edition = "2021"
+publish = false
+description = "File dialogs for the shared src-tauri code, drawn by rfd"
+
+[dependencies]
+tauri = { path = "../tauri" }
+rfd = { version = "0.15", default-features = false, features = ["xdg-portal", "tokio"] }

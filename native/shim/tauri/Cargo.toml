@@ -1,0 +1,12 @@
+[package]
+name = "tauri"
+version = "0.0.0-native-shim"
+edition = "2021"
+publish = false
+description = "The few Tauri types the shared Rust modules in src-tauri/src use, so the native build can compile them unchanged"
+
+[dependencies]
+tauri-macros-shim = { path = "../tauri-macros" }
+serde = "1"
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread"] }
