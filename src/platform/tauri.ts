@@ -69,7 +69,6 @@ function subscribe<T>(event: string, callback: (payload: T) => void) {
     const off = listen<T>(event, e => callback(e.payload));
     return () => void off.then(f => f());
 }
-const unavailable = (what: string) => () => Promise.reject(new Error(`${what} is not available in this build yet.`));
 
 const api = {
     platform,
@@ -171,13 +170,13 @@ const api = {
         }
     },
 
-    // Natural voices: not ported yet (system voices still work in the page)
-    ttsStatus: async () => ({ supported: false, engine: false, voices: [] as string[] }),
-    ttsCatalog: async () => [],
-    ttsInstall: unavailable('Natural voices'),
-    ttsRemove: async () => [] as string[],
-    ttsSpeak: unavailable('Natural voices'),
-    onTtsProgress: noop,
+    // Natural voices (sherpa-onnx in a separate process, see src-tauri/src/tts)
+    ttsStatus: () => call('tts_status'),
+    ttsCatalog: () => call('tts_catalog'),
+    ttsInstall: (key: string) => call('tts_install', { key }),
+    ttsRemove: (key: string) => call('tts_remove', { key }),
+    ttsSpeak: async (key: string, text: string) => new Uint8Array(await call<ArrayBuffer>('tts_speak', { key, text })),
+    onTtsProgress: (cb: (p: { key: string; stage: 'engine' | 'voice'; got: number; total: number }) => void) => subscribe('tts-progress', cb),
 
     // Offline dictionaries
     dictStatus: () => call<string[]>('dict_status'),

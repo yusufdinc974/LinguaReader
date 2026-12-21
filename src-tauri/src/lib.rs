@@ -9,6 +9,7 @@ pub mod ocr;
 pub mod db;
 mod secrets;
 pub mod translation;
+pub mod tts;
 
 use rusqlite::Connection;
 use std::collections::HashSet;
@@ -24,6 +25,7 @@ pub struct AppState {
     pub anki_pending: Mutex<Option<anki::Package>>,
     pub dicts: dictionary::Dictionaries,
     pub ocr: ocr::service::Ocr,
+    pub tts: tts::Tts,
 }
 
 /// Files passed on the command line ("Open with").
@@ -44,7 +46,8 @@ pub fn run() {
             let conn = db::open(&dir.join("linguareader.db"))?;
             ocr::service::init_tables(&conn)?;
             ocr::service::start_idle_timer(app.handle().clone());
-            let state = AppState { db: Mutex::new(conn), grants: Mutex::new(HashSet::new()), http: translation::client(), anki_pending: Mutex::new(None), dicts: Default::default(), ocr: Default::default() };
+            tts::start_idle_timer(app.handle().clone());
+            let state = AppState { db: Mutex::new(conn), grants: Mutex::new(HashSet::new()), http: translation::client(), anki_pending: Mutex::new(None), dicts: Default::default(), ocr: Default::default(), tts: Default::default() };
             {
                 let c = state.db.lock().unwrap();
                 // Files the user opened before may be opened again.
@@ -129,9 +132,19 @@ pub fn run() {
             ocr::service::ocr_set_doc_script,
             ocr::service::ocr_cached,
             ocr::service::ocr_recognize,
+            tts::tts_status,
+            tts::tts_catalog,
+            tts::tts_install,
+            tts::tts_remove,
+            tts::tts_speak,
             commands::get_app_version,
             commands::open_release_page,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running LinguaReader");
+        .build(tauri::generate_context!())
+        .expect("error while running LinguaReader")
+        .run(|app, event| {
+            if let tauri::RunEvent::Exit = event {
+                tts::shutdown(app);
+            }
+        });
 }
