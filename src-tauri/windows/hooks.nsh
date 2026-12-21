@@ -31,3 +31,10 @@
   !insertmacro LR_REMOVE_ELECTRON HKCU
   !insertmacro LR_REMOVE_ELECTRON HKLM
 !macroend
+
+; Builds before text recognition became a download shipped its models and
+; ONNX Runtime next to the app (about 126 MB). They are not used any more.
+!macro NSIS_HOOK_POSTINSTALL
+  RMDir /r "$INSTDIR\ocr"
+  RMDir /r "$INSTDIR\ort"
+!macroend
