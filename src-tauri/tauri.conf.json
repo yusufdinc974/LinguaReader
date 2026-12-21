@@ -6,7 +6,7 @@
   "build": {
     "beforeDevCommand": "npm run tauri:prep:dev && npm run dev:web",
     "devUrl": "http://localhost:5173",
-    "beforeBuildCommand": "npm run tauri:prep && npm run build:web",
+    "beforeBuildCommand": "npm run build:web",
     "frontendDist": "../dist"
   },
   "app": {
@@ -42,10 +42,6 @@
       "app"
     ],
     "category": "Education",
-    "resources": {
-      "../resources/ocr/*": "ocr/",
-      "resources/ort/*": "ort/"
-    },
     "shortDescription": "Read in the language you are learning",
     "icon": [
       "icons/32x32.png",

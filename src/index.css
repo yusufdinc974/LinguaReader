@@ -446,6 +446,14 @@ textarea {
   background: rgba(20, 24, 28, 0.72);
   pointer-events: none;
 }
+.ocr-badge-action {
+  pointer-events: auto;
+  cursor: pointer;
+  border: 0;
+}
+.ocr-badge-action:hover {
+  background: rgba(20, 24, 28, 0.9);
+}
 
 /* macOS: room for the window buttons (traffic lights) placed at x 14, y 18.
    The three buttons span about 60 px, so the sidebar is wider there and its

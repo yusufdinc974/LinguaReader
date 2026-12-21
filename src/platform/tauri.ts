@@ -148,7 +148,10 @@ const api = {
     ankiImport: (opts: unknown) => call('anki_import', { opts }),
 
     // Text recognition (runs in Rust with ONNX Runtime)
-    ocrAvailable: () => call('ocr_available'),
+    ocrAvailable: () => call<boolean>('ocr_available'),
+    ocrDownloadInfo: () => call<{ installed: boolean; supported: boolean; bytes: number }>('ocr_download_info'),
+    ocrInstall: () => call<boolean>('ocr_install'),
+    onOcrProgress: (callback: (p: { got: number; total: number }) => void) => subscribe('ocr-progress', callback),
     ocrGetDoc: (hash: string) => call('ocr_get_doc', { hash }),
     ocrSetDocScript: (hash: string, script: string | null) => call('ocr_set_doc_script', { hash, script }),
     ocrCached: (hash: string, page: number, script: string) => call('ocr_cached', { hash, page, script }),

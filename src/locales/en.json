@@ -80,7 +80,10 @@
     "ocrMissing": "Text recognition models are not installed.",
     "ocrRunningTitle": "Recognising the text in this page",
     "ocrRunning": "Reading text…",
-    "ocrFailed": "Couldn't read the text"
+    "ocrFailed": "Couldn't read the text",
+    "ocrDownload": "Download text recognition ({size})",
+    "ocrDownloading": "Downloading text recognition… {percent}%",
+    "ocrDownloadRetry": "Download failed. Try again"
   },
   "reader": {
     "openFailed": "This file could not be opened.",
