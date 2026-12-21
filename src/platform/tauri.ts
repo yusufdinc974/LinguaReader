@@ -187,10 +187,10 @@ const api = {
     dictForms: (words: { key: string; lang: string }[]) => call<[string, string][]>('dict_forms', { words }),
     onDictProgress: (callback: (p: { lang: string; got: number; total: number }) => void) => subscribe('dict-progress', callback),
 
-    // Phone sync: not ported yet
-    startSyncServer: async () => ({ success: false, error: 'Phone sync is not available in this build yet.' }),
-    stopSyncServer: async () => ({ success: true }),
-    onSyncStatus: noop,
+    // Phone sync over the local network
+    startSyncServer: () => call<{ success: boolean; info?: { ip: string; port: number; pin: string; qrDataURL: string }; error?: string }>('start_sync_server'),
+    stopSyncServer: () => call<{ success: boolean; error?: string }>('stop_sync_server'),
+    onSyncStatus: (callback: (s: { status: 'uploading' | 'downloading' | 'completed' | 'error' | 'stopped'; message: string }) => void) => subscribe('sync-status', callback),
     onDataUpdated: (callback: () => void) => subscribe('data-updated', callback),
 
     // Updates: the Tauri updater comes later; the release page always works

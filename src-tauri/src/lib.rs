@@ -8,6 +8,7 @@ mod dictionary;
 pub mod ocr;
 pub mod db;
 mod secrets;
+mod sync;
 pub mod translation;
 pub mod tts;
 
@@ -26,6 +27,7 @@ pub struct AppState {
     pub dicts: dictionary::Dictionaries,
     pub ocr: ocr::service::Ocr,
     pub tts: tts::Tts,
+    pub sync: Mutex<Option<sync::Running>>,
 }
 
 /// Files passed on the command line ("Open with").
@@ -47,7 +49,7 @@ pub fn run() {
             ocr::service::init_tables(&conn)?;
             ocr::service::start_idle_timer(app.handle().clone());
             tts::start_idle_timer(app.handle().clone());
-            let state = AppState { db: Mutex::new(conn), grants: Mutex::new(HashSet::new()), http: translation::client(), anki_pending: Mutex::new(None), dicts: Default::default(), ocr: Default::default(), tts: Default::default() };
+            let state = AppState { db: Mutex::new(conn), grants: Mutex::new(HashSet::new()), http: translation::client(), anki_pending: Mutex::new(None), dicts: Default::default(), ocr: Default::default(), tts: Default::default(), sync: Mutex::new(None) };
             {
                 let c = state.db.lock().unwrap();
                 // Files the user opened before may be opened again.
@@ -137,6 +139,8 @@ pub fn run() {
             tts::tts_install,
             tts::tts_remove,
             tts::tts_speak,
+            sync::start_sync_server,
+            sync::stop_sync_server,
             commands::get_app_version,
             commands::open_release_page,
         ])
