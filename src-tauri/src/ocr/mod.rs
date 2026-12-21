@@ -9,6 +9,7 @@
 
 pub mod geometry;
 mod layout;
+pub mod install;
 pub mod service;
 
 use geometry::{hull, min_area_rect, regions, sample_crop, Pt, RotRect};

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Loader2, ScanText } from 'lucide-react';
+import { Download, Loader2, ScanText } from 'lucide-react';
 import type { OcrPage } from '../../electron/ocr/types';
 import { imageSize, imageUrl, pageSize, type ImageReaderDoc, type PdfReaderDoc } from '../lib/document';
 import type { PDFDoc } from '../lib/pdf';
@@ -7,7 +7,7 @@ import type { Highlighter } from '../lib/highlight';
 import { renderTextLayer } from '../lib/textLayer';
 import { renderOcrLayer } from '../lib/ocrLayer';
 import { t as translate, useT } from '../i18n';
-import { holdPage, isCancelled, ocrAvailable, ocrPage, SCANNED_PAGE_CHARS, type OcrMode } from '../lib/ocr';
+import { holdPage, installOcr, isCancelled, ocrAvailable, ocrDownloadable, ocrDownloadSize, ocrPage, SCANNED_PAGE_CHARS, watchOcrDownload, type OcrDownload, type OcrMode } from '../lib/ocr';
 
 type PDFPage = Awaited<ReturnType<PDFDoc['getPage']>>;
 
@@ -26,7 +26,7 @@ interface Props {
     seamless?: boolean;
 }
 
-type OcrState = { status: 'idle' | 'running' | 'error'; page?: undefined; error?: string } | { status: 'done'; page: OcrPage };
+type OcrState = { status: 'idle' | 'running' | 'error' | 'missing'; page?: undefined; error?: string } | { status: 'done'; page: OcrPage };
 
 /** One page: the picture (PDF canvas or image) plus a selectable, highlighted text layer. */
 export default function PageView({ doc, pageNum, scale, highlighter, ocrMode, ocrVersion, lazy, seamless }: Props) {
@@ -41,6 +41,14 @@ export default function PageView({ doc, pageNum, scale, highlighter, ocrMode, oc
     const [rendered, setRendered] = useState<{ page: PDFPage | null; scale: number } | null>(null);
     const [pdfChars, setPdfChars] = useState<number | null>(null);
     const [ocr, setOcr] = useState<OcrState>({ status: 'idle' });
+    // Text recognition not installed yet (Tauri build): offered as a download
+    const [dl, setDl] = useState<OcrDownload | null>(null);
+    const [dlSize, setDlSize] = useState(0);
+    useEffect(() => {
+        if (ocr.status !== 'missing') return;
+        ocrDownloadSize().then(setDlSize).catch(() => { });
+        return watchOcrDownload(setDl);
+    }, [ocr.status]);
 
     // Page size first, so lazy pages hold their place
     useEffect(() => {
@@ -131,7 +139,7 @@ export default function PageView({ doc, pageNum, scale, highlighter, ocrMode, oc
         const release = holdPage(doc, pageNum);
         (async () => {
             if (!(await ocrAvailable())) {
-                if (alive) setOcr({ status: 'error', error: translate('page.ocrMissing') });
+                if (alive) setOcr(ocrDownloadable() ? { status: 'missing' } : { status: 'error', error: translate('page.ocrMissing') });
                 return;
             }
             setOcr(s => (s.status === 'done' ? s : { status: 'running' }));
@@ -148,7 +156,7 @@ export default function PageView({ doc, pageNum, scale, highlighter, ocrMode, oc
             alive = false;
             release();
         };
-    }, [doc, pageNum, needOcr, visible, ocrVersion]);
+    }, [doc, pageNum, needOcr, visible, ocrVersion, dl?.state === 'done']);
 
     // Text layer: after the picture, and again whenever highlights or OCR results change
     useEffect(() => {
@@ -192,6 +200,19 @@ export default function PageView({ doc, pageNum, scale, highlighter, ocrMode, oc
                 <div className="ocr-badge" title={t('page.ocrRunningTitle')}>
                     <Loader2 size={12} className="animate-spin" /> {t('page.ocrRunning')}
                 </div>
+            )}
+            {needOcr && ocr.status === 'missing' && (
+                dl?.state === 'running' ? (
+                    <div className="ocr-badge" title={t('page.ocrMissing')}>
+                        <Loader2 size={12} className="animate-spin" />
+                        {t('page.ocrDownloading', { percent: String(dl.total ? Math.floor((dl.got * 100) / dl.total) : 0) })}
+                    </div>
+                ) : (
+                    <button className="ocr-badge ocr-badge-action" onClick={() => void installOcr()} title={dl?.error ?? t('page.ocrMissing')}>
+                        <Download size={12} />
+                        {dl?.state === 'failed' ? t('page.ocrDownloadRetry') : t('page.ocrDownload', { size: `${Math.round(dlSize / 1e6)} MB` })}
+                    </button>
+                )
             )}
             {needOcr && ocr.status === 'error' && (
                 <div className="ocr-badge" title={ocr.error}>

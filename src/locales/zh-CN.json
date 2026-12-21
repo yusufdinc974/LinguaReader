@@ -71,7 +71,10 @@
     "ocrMissing": "未安装文字识别模型。",
     "ocrRunningTitle": "正在识别本页文字",
     "ocrRunning": "正在识别文字…",
-    "ocrFailed": "无法识别文字"
+    "ocrFailed": "无法识别文字",
+    "ocrDownload": "下载文字识别（{size}）",
+    "ocrDownloading": "正在下载文字识别… {percent}%",
+    "ocrDownloadRetry": "下载失败，重试"
   },
   "reader": {
     "openFailed": "无法打开此文件。",

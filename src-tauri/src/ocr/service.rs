@@ -5,7 +5,7 @@
 // and dropped again after three idle minutes (the Electron build stopped its
 // OCR process for the same reason).
 
-use super::{OcrEngine, OcrPage, RgbaImage, OCR_VERSION, SCRIPTS};
+use super::{install, OcrEngine, OcrPage, RgbaImage, OCR_VERSION, SCRIPTS};
 use crate::AppState;
 use rusqlite::{params, Connection, OptionalExtension};
 use serde_json::{json, Value};
@@ -20,29 +20,26 @@ const IDLE: Duration = Duration::from_secs(180);
 pub struct Ocr {
     engine: Mutex<Option<(OcrEngine, Instant)>>,
     env: Mutex<Option<ort::environment::Environment>>,
+    /// One download at a time
+    installing: tokio::sync::Mutex<()>,
 }
 
-fn dylib_name() -> &'static str {
-    if cfg!(windows) {
-        "onnxruntime.dll"
-    } else if cfg!(target_os = "macos") {
-        "libonnxruntime.dylib"
-    } else {
-        "libonnxruntime.so"
-    }
-}
-
-/// Where the models and the ONNX Runtime library are: bundled resources, or the
-/// repository's folders when running from source.
+/// Where the models and the ONNX Runtime library are: downloaded into the data
+/// folder (install.rs), else bundled resources, else the repository's folders
+/// when running from source.
 fn paths(app: &AppHandle) -> (PathBuf, PathBuf) {
-    let res = app.path().resource_dir().unwrap_or_default();
-    let mut models = res.join("ocr");
-    let mut ort = res.join("ort").join(dylib_name());
-    if !models.join("det.onnx").exists() {
-        models = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../resources/ocr");
-    }
-    if !ort.exists() {
-        ort = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("resources/ort").join(dylib_name());
+    let lib = install::dylib_name();
+    let mut models = install::dir();
+    let mut ort = models.join("ort").join(lib);
+    if !install::installed() {
+        let res = app.path().resource_dir().unwrap_or_default();
+        if res.join("ocr").join("det.onnx").exists() {
+            models = res.join("ocr");
+            ort = res.join("ort").join(lib);
+        } else if cfg!(debug_assertions) {
+            models = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../resources/ocr");
+            ort = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("resources/ort").join(lib);
+        }
     }
     if let Ok(p) = std::env::var("LINGUAREADER_ORT") {
         ort = PathBuf::from(p);
@@ -200,4 +197,18 @@ pub async fn ocr_recognize(app: AppHandle, request: tauri::ipc::Request<'_>) -> 
         let _ = c.execute("INSERT OR IGNORE INTO ocr_docs (doc_hash, script, chosen) VALUES (?, ?, 0)", [&hash, &result.script]);
     }
     Ok(result)
+}
+
+/// Whether text recognition can be downloaded here, and how big the download is.
+#[tauri::command]
+pub fn ocr_download_info(app: AppHandle) -> Value {
+    json!({ "installed": available(&app), "supported": install::supported(), "bytes": install::download_bytes() })
+}
+
+/// Downloads the models and ONNX Runtime ("ocr-progress" events on the way).
+#[tauri::command]
+pub async fn ocr_install(app: AppHandle, state: State<'_, AppState>) -> Result<bool, String> {
+    let _one = state.ocr.installing.lock().await;
+    install::install(&app, &state.http).await?;
+    Ok(available(&app))
 }

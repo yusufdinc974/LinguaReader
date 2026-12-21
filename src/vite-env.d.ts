@@ -45,6 +45,10 @@ interface Window {
 
         // Text recognition (OCR)
         ocrAvailable: () => Promise<boolean>;
+        /** Tauri build only: text recognition is a one-time download. */
+        ocrDownloadInfo?: () => Promise<{ installed: boolean; supported: boolean; bytes: number }>;
+        ocrInstall?: () => Promise<boolean>;
+        onOcrProgress?: (callback: (p: { got: number; total: number }) => void) => () => void;
         ocrGetDoc: (hash: string) => Promise<{ script: import('../electron/ocr/types').ScriptId; chosen: boolean } | null>;
         ocrSetDocScript: (hash: string, script: import('../electron/ocr/types').ScriptId | null) => Promise<boolean>;
         ocrCached: (hash: string, page: number, script: import('../electron/ocr/types').ScriptId | 'auto') => Promise<import('../electron/ocr/types').OcrPage | null>;

@@ -138,6 +138,8 @@ pub fn run() {
             ocr::service::ocr_set_doc_script,
             ocr::service::ocr_cached,
             ocr::service::ocr_recognize,
+            ocr::service::ocr_download_info,
+            ocr::service::ocr_install,
             tts::tts_status,
             tts::tts_catalog,
             tts::tts_install,
