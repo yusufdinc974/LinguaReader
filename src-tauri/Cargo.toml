@@ -31,6 +31,11 @@ rand = "0.9"
 dirs = "6"
 url = "2"
 log = "0.4"
+regex = "1"
+sha1 = "0.10"
+sha2 = "0.10"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+zstd = "0.13"
 
 [profile.release]
 codegen-units = 1

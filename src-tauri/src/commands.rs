@@ -626,3 +626,140 @@ pub fn open_release_page(app: AppHandle) {
     use tauri_plugin_opener::OpenerExt;
     let _ = app.opener().open_url("https://github.com/yusufdinc974/LinguaReader/releases/latest", None::<&str>);
 }
+
+// ---------- Dialogs ----------
+
+pub async fn save_dialog(app: &AppHandle, title: &str, default_name: &str, filter: (&str, &[&str])) -> Option<std::path::PathBuf> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    app.dialog().file().set_title(title).set_file_name(default_name).add_filter(filter.0, filter.1).save_file(move |f| {
+        let _ = tx.send(f);
+    });
+    tauri::async_runtime::spawn_blocking(move || rx.recv().ok().flatten()).await.ok().flatten().and_then(|f| f.into_path().ok())
+}
+
+pub async fn open_dialog(app: &AppHandle, title: &str, filters: &[(&str, &[&str])]) -> Option<std::path::PathBuf> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    let mut d = app.dialog().file().set_title(title);
+    for (name, ext) in filters {
+        d = d.add_filter(*name, ext);
+    }
+    d.pick_file(move |f| {
+        let _ = tx.send(f);
+    });
+    tauri::async_runtime::spawn_blocking(move || rx.recv().ok().flatten()).await.ok().flatten().and_then(|f| f.into_path().ok())
+}
+
+fn notify_data_updated(app: &AppHandle) {
+    use tauri::Emitter;
+    let _ = app.emit("data-updated", ());
+}
+
+// ---------- Backups and list files ----------
+
+#[tauri::command]
+pub async fn export_data(app: AppHandle, state: State<'_, AppState>) -> Res<Value> {
+    let name = format!("linguareader-backup-{}.json", db::today());
+    let Some(path) = save_dialog(&app, "Export LinguaReader Data", &name, ("JSON Files", &["json"])).await else {
+        return Ok(json!({ "success": false, "error": "Export cancelled" }));
+    };
+    let data = crate::backup::export_all(&state.db.lock().unwrap()).map_err(err)?;
+    match std::fs::write(&path, serde_json::to_string_pretty(&data).map_err(err)?) {
+        Ok(()) => Ok(json!({ "success": true, "path": path })),
+        Err(e) => Ok(json!({ "success": false, "error": e.to_string() })),
+    }
+}
+
+#[tauri::command]
+pub async fn import_data(app: AppHandle, state: State<'_, AppState>) -> Res<Value> {
+    let filters: [(&str, &[&str]); 2] = [("LinguaReader backup or Anki deck", &["json", "apkg", "colpkg"]), ("All files", &["*"])];
+    let Some(path) = open_dialog(&app, "Import LinguaReader Data", &filters).await else {
+        return Ok(json!({ "success": false, "error": "Import cancelled" }));
+    };
+    // An Anki deck goes on to the Anki import on the Words page
+    if !path.extension().map(|e| e.eq_ignore_ascii_case("json")).unwrap_or(false) {
+        let anki = crate::anki::open_file(&state, &path);
+        return Ok(if anki["success"] == true { json!({ "success": false, "anki": anki }) } else { json!({ "success": false, "error": anki["error"] }) });
+    }
+    let text = std::fs::read_to_string(&path).map_err(err)?;
+    let Ok(raw) = serde_json::from_str::<Value>(&text) else { return Ok(json!({ "success": false, "error": "The file is not valid JSON" })) };
+    let r = crate::backup::import(&state.db.lock().unwrap(), &raw);
+    notify_data_updated(&app);
+    Ok(r)
+}
+
+#[tauri::command]
+pub fn import_parsed_backup(state: State<'_, AppState>, data: Value) -> Value {
+    crate::backup::import(&state.db.lock().unwrap(), &data)
+}
+
+#[tauri::command]
+pub async fn parse_import_file(app: AppHandle) -> Res<Value> {
+    let filters: [(&str, &[&str]); 1] = [("JSON Files", &["json"])];
+    let Some(path) = open_dialog(&app, "Import Words", &filters).await else {
+        return Ok(json!({ "success": false, "cancelled": true }));
+    };
+    let text = std::fs::read_to_string(&path).map_err(err)?;
+    match serde_json::from_str::<Value>(&text) {
+        Ok(v) => Ok(crate::backup::classify_import(v)),
+        Err(e) => Ok(json!({ "success": false, "error": format!("SyntaxError: {e}") })),
+    }
+}
+
+#[tauri::command]
+pub fn import_words_to_list(state: State<'_, AppState>, list_id: i64, words: Vec<Value>) -> Value {
+    crate::backup::import_words_to_list(&state.db.lock().unwrap(), list_id, &words)
+}
+
+#[tauri::command]
+pub async fn export_list(app: AppHandle, state: State<'_, AppState>, list_id: i64, include_progress: bool) -> Res<Value> {
+    let Some((file, data, n)) = crate::backup::export_list(&state.db.lock().unwrap(), list_id, include_progress).map_err(err)? else {
+        return Ok(json!({ "success": false, "error": "List not found" }));
+    };
+    let title = format!("Export \"{}\"", data["listName"].as_str().unwrap_or(""));
+    let Some(path) = save_dialog(&app, &title, &file, ("JSON Files", &["json"])).await else {
+        return Ok(json!({ "success": false, "error": "Export cancelled" }));
+    };
+    std::fs::write(&path, serde_json::to_string_pretty(&data).map_err(err)?).map_err(err)?;
+    Ok(json!({ "success": true, "path": path, "wordCount": n }))
+}
+
+#[tauri::command]
+pub async fn export_list_file(app: AppHandle, state: State<'_, AppState>, list_id: i64, format: String) -> Res<Value> {
+    if format != "apkg" && format != "csv" {
+        return Ok(json!({ "success": false, "error": "Invalid request" }));
+    }
+    let (name, rows) = {
+        let c = state.db.lock().unwrap();
+        let Some(name) = c.query_row("SELECT name FROM word_lists WHERE id = ?", [list_id], |r| r.get::<_, String>(0)).optional().map_err(err)? else {
+            return Ok(json!({ "success": false, "error": "List not found" }));
+        };
+        (name, crate::backup::export_rows(&c, list_id).map_err(err)?)
+    };
+    let apkg = format == "apkg";
+    let title = if apkg { format!("Export \"{name}\" to Anki") } else { format!("Export \"{name}\" as CSV") };
+    let file = format!("{}.{format}", crate::backup::safe_file_name(&name));
+    let filter: (&str, &[&str]) = if apkg { ("Anki deck", &["apkg"]) } else { ("CSV file", &["csv"]) };
+    let Some(path) = save_dialog(&app, &title, &file, filter).await else {
+        return Ok(json!({ "success": false, "cancelled": true }));
+    };
+    let bytes = if apkg { crate::anki::build_apkg(&name, &rows).map_err(err)? } else { crate::backup::words_csv(&rows).into_bytes() };
+    std::fs::write(&path, bytes).map_err(err)?;
+    Ok(json!({ "success": true, "path": path, "wordCount": rows.len() }))
+}
+
+// ---------- Anki ----------
+
+#[tauri::command]
+pub async fn anki_open(app: AppHandle, state: State<'_, AppState>) -> Res<Value> {
+    let filters: [(&str, &[&str]); 2] = [("Anki deck", &["apkg", "colpkg", "anki2", "anki21", "zip"]), ("All files", &["*"])];
+    let Some(path) = open_dialog(&app, "Import an Anki deck", &filters).await else {
+        return Ok(json!({ "success": false, "cancelled": true }));
+    };
+    let state = state.inner();
+    Ok(crate::anki::open_file(state, &path))
+}
+
+#[tauri::command]
+pub fn anki_import(state: State<'_, AppState>, opts: Value) -> Value {
+    crate::anki::import(&state, &opts)
+}

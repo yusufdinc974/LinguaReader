@@ -4,6 +4,7 @@
 // stay hidden or say so instead of failing.
 
 import { invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
 
 type BookFile = { name: string; path: string; data: string; bytes?: Uint8Array };
@@ -62,6 +63,12 @@ void getCurrentWebview().onDragDropEvent(({ payload }) => {
 });
 
 const noop = () => () => { };
+
+/** An event from the Rust side; returns the function that stops listening. */
+function subscribe<T>(event: string, callback: (payload: T) => void) {
+    const off = listen<T>(event, e => callback(e.payload));
+    return () => void off.then(f => f());
+}
 const unavailable = (what: string) => () => Promise.reject(new Error(`${what} is not available in this build yet.`));
 
 const api = {
@@ -131,16 +138,16 @@ const api = {
     getReviewSchedule: () => call('get_review_schedule'),
     getWordColors: (listIds?: number[]) => call('get_word_colors', { listIds }),
 
-    // Import / export: not ported yet
-    exportData: async () => ({ success: false, error: 'Export is not available in this build yet.' }),
-    importData: async () => ({ success: false, error: 'Import is not available in this build yet.' }),
-    importParsedBackup: async () => ({ success: false, error: 'Import is not available in this build yet.' }),
-    parseImportFile: async () => ({ success: false, error: 'Import is not available in this build yet.' }),
-    importWordsToList: async () => ({ success: false, error: 'Import is not available in this build yet.' }),
-    exportList: async () => ({ success: false, error: 'Export is not available in this build yet.' }),
-    exportListFile: async () => ({ success: false, error: 'Export is not available in this build yet.' }),
-    ankiOpen: async () => ({ success: false, error: 'Anki import is not available in this build yet.' }),
-    ankiImport: async () => ({ success: false, error: 'Anki import is not available in this build yet.' }),
+    // Import / export
+    exportData: () => call('export_data'),
+    importData: () => call('import_data'),
+    importParsedBackup: (data: unknown) => call('import_parsed_backup', { data }),
+    parseImportFile: () => call('parse_import_file'),
+    importWordsToList: (listId: number, words: unknown[]) => call('import_words_to_list', { listId, words }),
+    exportList: (listId: number, includeProgress: boolean) => call('export_list', { listId, includeProgress }),
+    exportListFile: (listId: number, format: 'apkg' | 'csv') => call('export_list_file', { listId, format }),
+    ankiOpen: () => call('anki_open'),
+    ankiImport: (opts: unknown) => call('anki_import', { opts }),
 
     // Text recognition: not ported yet
     ocrAvailable: async () => false,
@@ -170,7 +177,7 @@ const api = {
     startSyncServer: async () => ({ success: false, error: 'Phone sync is not available in this build yet.' }),
     stopSyncServer: async () => ({ success: true }),
     onSyncStatus: noop,
-    onDataUpdated: noop,
+    onDataUpdated: (callback: () => void) => subscribe('data-updated', callback),
 
     // Updates: the Tauri updater comes later; the release page always works
     checkForUpdates: async () => ({ hasUpdate: false }),

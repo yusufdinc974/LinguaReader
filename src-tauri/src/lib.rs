@@ -1,6 +1,8 @@
 // LinguaReader on Tauri: the React app runs in the system's web view and this
 // Rust process replaces Electron's main process (no bundled Chromium or Node).
 
+mod anki;
+mod backup;
 mod commands;
 pub mod db;
 mod secrets;
@@ -16,6 +18,8 @@ pub struct AppState {
     pub db: Mutex<Connection>,
     pub grants: Mutex<HashSet<String>>,
     pub http: reqwest::Client,
+    /// The Anki deck being imported, between choosing the file and confirming
+    pub anki_pending: Mutex<Option<anki::Package>>,
 }
 
 /// Files passed on the command line ("Open with").
@@ -34,7 +38,7 @@ pub fn run() {
             let dir = db::data_dir();
             std::fs::create_dir_all(&dir)?;
             let conn = db::open(&dir.join("linguareader.db"))?;
-            let state = AppState { db: Mutex::new(conn), grants: Mutex::new(HashSet::new()), http: translation::client() };
+            let state = AppState { db: Mutex::new(conn), grants: Mutex::new(HashSet::new()), http: translation::client(), anki_pending: Mutex::new(None) };
             {
                 let c = state.db.lock().unwrap();
                 // Files the user opened before may be opened again.
@@ -99,6 +103,15 @@ pub fn run() {
             commands::get_word_colors,
             commands::get_words_due_for_review,
             commands::get_review_schedule,
+            commands::export_data,
+            commands::import_data,
+            commands::import_parsed_backup,
+            commands::parse_import_file,
+            commands::import_words_to_list,
+            commands::export_list,
+            commands::export_list_file,
+            commands::anki_open,
+            commands::anki_import,
             commands::get_app_version,
             commands::open_release_page,
         ])

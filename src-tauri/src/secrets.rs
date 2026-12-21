@@ -89,7 +89,6 @@ pub fn plausible_deepl_key(key: &str) -> bool {
 }
 
 /// Settings that may go into a backup or phone sync, and come back from one.
-#[allow(dead_code)] // used once backup import/export is ported
 pub const PORTABLE_SETTINGS: [&str; 2] = ["target_language", "theme"];
 /// Settings the page may read and write through get-setting/set-setting.
 pub const RENDERER_SETTINGS: [&str; 2] = ["target_language", "theme"];
